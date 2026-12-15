@@ -1920,7 +1920,7 @@
         ${o.note ? `<div class="g-meta" style="font-style:italic;">“${escapeHtml(o.note)}”</div>` : ''}
         ${canSeeVehicleInfo() ? vehicleInfoHtml(o) : ''}
         ${items}
-        ${(currentUser.role === 'admin' || o.requester === currentUser.username) ? `<div class="g-move"><span class="g-meta" style="margin:0;">${o.garage_spot ? 'Move vehicle to:' : 'Park at:'}</span><select class="g-move-sel" data-id="${escapeHtml(o.id)}">${spotOptionsHtml(o.garage_spot)}</select></div>` : ''}
+        ${(currentUser.role === 'admin' || currentUser.role === 'narucilac') ? `<div class="g-move"><span class="g-meta" style="margin:0;">${o.garage_spot ? 'Move vehicle to:' : 'Park at:'}</span><select class="g-move-sel" data-id="${escapeHtml(o.id)}">${spotOptionsHtml(o.garage_spot)}</select></div>` : ''}
       </div>`;
   }
 
