@@ -83,8 +83,8 @@ function getActiveLock(orderId) {
 }
 
 // Vehicle number and "work to do" are for requesters (and admin) only.
-function stripPrivate(rows, role) {
-  if (role === 'narucilac' || role === 'admin') return rows;
+function stripPrivate(rows, role, allowed) {
+  if (role === 'admin' || (role === 'narucilac' && allowed !== false)) return rows;
   return rows.map((r) => { const { vehicle_no, work_desc, ...rest } = r; return rest; });
 }
 
@@ -189,6 +189,7 @@ app.post('/api/login', async (req, res) => {
     username: user.username, role: user.role,
     canManageOwnTickets: !!user.can_manage_own_tickets,
     canTrackOwnOrders: !!user.can_track_own_orders,
+    canViewGarage: !!user.can_view_garage,
   });
 });
 
@@ -198,12 +199,13 @@ app.post('/api/logout', (req, res) => {
 });
 
 app.get('/api/me', requireAuth, async (req, res) => {
-  const { rows } = await pool.query('SELECT can_manage_own_tickets, can_track_own_orders FROM users WHERE username = $1', [req.user.username]);
+  const { rows } = await pool.query('SELECT can_manage_own_tickets, can_track_own_orders, can_view_garage FROM users WHERE username = $1', [req.user.username]);
   res.json({
     username: req.user.username,
     role: req.user.role,
     canManageOwnTickets: !!(rows[0] && rows[0].can_manage_own_tickets),
     canTrackOwnOrders: !!(rows[0] && rows[0].can_track_own_orders),
+    canViewGarage: !!(rows[0] && rows[0].can_view_garage),
   });
 });
 
@@ -235,7 +237,12 @@ app.get('/api/public/board', async (req, res) => {
 
 app.get('/api/orders', requireAuth, async (req, res) => {
   const { rows } = await pool.query(`SELECT * FROM orders WHERE ${ACTIVE_BOARD_WHERE} ORDER BY created_at ASC`);
-  res.json(stripPrivate(attachLockInfo(rows), req.user.role));
+  let allowed = true;
+  if (req.user.role === 'narucilac') {
+    const pr = await pool.query('SELECT can_view_garage FROM users WHERE username = $1', [req.user.username]);
+    allowed = !!(pr.rows[0] && pr.rows[0].can_view_garage);
+  }
+  res.json(stripPrivate(attachLockInfo(rows), req.user.role, allowed));
 });
 
 // Estimator queue: orders flagged as an estimate, waiting for approval.
@@ -784,7 +791,7 @@ app.get('/api/history', requireAuth, requireRole('admin'), async (req, res) => {
 
 // ---------- user management (admin only) ----------
 app.get('/api/users', requireAuth, requireRole('admin'), async (req, res) => {
-  const { rows } = await pool.query('SELECT username, role, location, can_manage_own_tickets, can_track_own_orders, pass_hash, created_at FROM users ORDER BY created_at ASC');
+  const { rows } = await pool.query('SELECT username, role, location, can_manage_own_tickets, can_track_own_orders, can_view_garage, pass_hash, created_at FROM users ORDER BY created_at ASC');
   const out = await Promise.all(rows.map(async (u) => {
     let warnDefault = false;
     if (u.username === 'admin') {
@@ -794,6 +801,7 @@ app.get('/api/users', requireAuth, requireRole('admin'), async (req, res) => {
       username: u.username, role: u.role, location: u.location,
       canManageOwnTickets: !!u.can_manage_own_tickets,
       canTrackOwnOrders: !!u.can_track_own_orders,
+      canViewGarage: !!u.can_view_garage,
       created_at: u.created_at, warn_default: warnDefault,
     };
   }));
@@ -801,7 +809,7 @@ app.get('/api/users', requireAuth, requireRole('admin'), async (req, res) => {
 });
 
 app.post('/api/users', requireAuth, requireRole('admin'), async (req, res) => {
-  const { username, password, role, location, canManageOwnTickets, canTrackOwnOrders } = req.body || {};
+  const { username, password, role, location, canManageOwnTickets, canTrackOwnOrders, canViewGarage } = req.body || {};
   if (!username || !password) return res.status(400).json({ error: 'Fill in username and password.' });
   if (password.length < 4) return res.status(400).json({ error: 'Password must be at least 4 characters.' });
   if (!['narucilac', 'magacioner', 'admin', 'estimator'].includes(role)) return res.status(400).json({ error: 'Invalid role.' });
@@ -809,11 +817,13 @@ app.post('/api/users', requireAuth, requireRole('admin'), async (req, res) => {
   let safeLocation = null;
   let safeCanManage = false;
   let safeCanTrack = false;
+  let safeCanGarage = false;
   if (role === 'narucilac') {
     if (!['SOHO', 'MEPA'].includes(location)) return res.status(400).json({ error: 'Invalid location.' });
     safeLocation = location;
     safeCanManage = !!canManageOwnTickets;
     safeCanTrack = !!canTrackOwnOrders;
+    safeCanGarage = !!canViewGarage;
   }
 
   const existing = await pool.query('SELECT username FROM users WHERE lower(username) = lower($1)', [username]);
@@ -821,8 +831,8 @@ app.post('/api/users', requireAuth, requireRole('admin'), async (req, res) => {
 
   const hash = await bcrypt.hash(password, 10);
   await pool.query(
-    'INSERT INTO users (username, pass_hash, role, location, can_manage_own_tickets, can_track_own_orders) VALUES ($1,$2,$3,$4,$5,$6)',
-    [username.trim(), hash, role, safeLocation, safeCanManage, safeCanTrack]
+    'INSERT INTO users (username, pass_hash, role, location, can_manage_own_tickets, can_track_own_orders, can_view_garage) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+    [username.trim(), hash, role, safeLocation, safeCanManage, safeCanTrack, safeCanGarage]
   );
   res.json({ ok: true });
 });
@@ -836,7 +846,7 @@ app.patch('/api/users/:username', requireAuth, requireRole('admin'), async (req,
 });
 
 app.patch('/api/users/:username/permissions', requireAuth, requireRole('admin'), async (req, res) => {
-  const { canManageOwnTickets, canTrackOwnOrders, location } = req.body || {};
+  const { canManageOwnTickets, canTrackOwnOrders, canViewGarage, location } = req.body || {};
   const { rows } = await pool.query('SELECT role FROM users WHERE username = $1', [req.params.username]);
   if (!rows.length) return res.status(404).json({ error: 'User does not exist.' });
   if (rows[0].role !== 'narucilac') return res.status(400).json({ error: 'This permission only applies to Requester accounts.' });
@@ -846,6 +856,9 @@ app.patch('/api/users/:username/permissions', requireAuth, requireRole('admin'),
   }
   if (canTrackOwnOrders !== undefined) {
     await pool.query('UPDATE users SET can_track_own_orders = $1 WHERE username = $2', [!!canTrackOwnOrders, req.params.username]);
+  }
+  if (canViewGarage !== undefined) {
+    await pool.query('UPDATE users SET can_view_garage = $1 WHERE username = $2', [!!canViewGarage, req.params.username]);
   }
   if (location !== undefined) {
     if (!['SOHO', 'MEPA'].includes(location)) return res.status(400).json({ error: 'Invalid location.' });

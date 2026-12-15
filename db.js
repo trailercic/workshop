@@ -151,6 +151,9 @@ async function initDb() {
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS vehicle_no TEXT;`);
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS work_desc TEXT;`);
 
+  // Per-requester permission: may see the Garage Map and the vehicle info on it.
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS can_view_garage BOOLEAN NOT NULL DEFAULT true;`);
+
   // Two garages: row 1 = SOHO, row 2 = MEPA. MEPA starts as a copy of SOHO's layout.
   const mepa = await pool.query('SELECT 1 FROM garage_layout WHERE id = 2');
   if (!mepa.rows.length) {
