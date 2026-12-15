@@ -399,11 +399,11 @@ app.get('/api/garage', requireAuth, async (req, res) => {
     loc = garageLoc(u.rows[0] && u.rows[0].location);
   }
   const allowed = await garageAllowed(req);
-  const occ = await pool.query('SELECT spot_id, vehicle_no FROM garage_occupancy WHERE location = $1', [loc]);
+  const occ = await pool.query('SELECT spot_id, vehicle_no, work_desc FROM garage_occupancy WHERE location = $1', [loc]);
   res.json({
     location: loc,
     spots: await getGarageSpots(loc),
-    occupancy: occ.rows.map((o) => ({ spot: o.spot_id, vehicle_no: allowed ? o.vehicle_no : undefined })),
+    occupancy: occ.rows.map((o) => ({ spot: o.spot_id, vehicle_no: allowed ? o.vehicle_no : undefined, work_desc: allowed ? o.work_desc : undefined })),
   });
 });
 
@@ -478,6 +478,55 @@ app.patch('/api/orders/:id/garage-spot', requireAuth, requireRole('narucilac', '
     await pool.query('UPDATE orders SET garage_spot = $1 WHERE id = $2', [spot, ord.id]);
   }
   await logEvent(ord.id, 'spot', req.user.username, (ord.garage_spot || '—') + ' → ' + spot);
+  broadcastUpdate();
+  res.json({ ok: true });
+});
+
+// Resolve which garage the caller may act on (requesters: only their own).
+async function callerGarage(req) {
+  if (req.user.role === 'narucilac') {
+    const u = await pool.query('SELECT location FROM users WHERE username = $1', [req.user.username]);
+    return garageLoc(u.rows[0] && u.rows[0].location);
+  }
+  return garageLoc(req.body && req.body.location);
+}
+
+// Park a vehicle on an empty spot WITHOUT any parts ticket (e.g. the truck is
+// repaired with its own parts). It occupies the spot until "Vehicle left".
+app.post('/api/garage/park', requireAuth, requireRole('narucilac', 'admin'), async (req, res) => {
+  if (!(await garageAllowed(req))) return res.status(403).json({ error: 'You do not have permission for the Garage Map.' });
+  const loc = await callerGarage(req);
+  const spot = String((req.body && req.body.spot) || '').trim();
+  const vehicleNo = String((req.body && req.body.vehicleNo) || '').trim().slice(0, 40);
+  const workDesc = String((req.body && req.body.workDesc) || '').trim().slice(0, 1000);
+  if (!spot) return res.status(400).json({ error: 'Choose a spot.' });
+  if (!vehicleNo) return res.status(400).json({ error: 'Enter the vehicle number.' });
+  const spots = await getGarageSpots(loc);
+  if (!spots.some((x) => x.id === spot)) return res.status(400).json({ error: 'Unknown garage spot.' });
+  if (await getOccupant(loc, spot)) return res.status(409).json({ error: 'That spot is occupied. Choose an empty spot.' });
+  await pool.query(
+    'INSERT INTO garage_occupancy (location, spot_id, vehicle_no, work_desc, parked_at, parked_by) VALUES ($1,$2,$3,$4,$5,$6)',
+    [loc, spot, vehicleNo, workDesc || null, Date.now(), req.user.username]
+  );
+  console.log(`Vehicle parked (no ticket): ${loc} spot ${spot} ${vehicleNo} by ${req.user.username}`);
+  broadcastUpdate();
+  res.json({ ok: true });
+});
+
+// Edit the vehicle number / work description of the vehicle on a spot.
+app.patch('/api/garage/vehicle', requireAuth, requireRole('narucilac', 'admin'), async (req, res) => {
+  if (!(await garageAllowed(req))) return res.status(403).json({ error: 'You do not have permission for the Garage Map.' });
+  const loc = await callerGarage(req);
+  const spot = String((req.body && req.body.spot) || '').trim();
+  const vehicleNo = String((req.body && req.body.vehicleNo) || '').trim().slice(0, 40);
+  const workDesc = String((req.body && req.body.workDesc) || '').trim().slice(0, 1000);
+  if (!vehicleNo) return res.status(400).json({ error: 'The vehicle number cannot be empty.' });
+  if (!(await getOccupant(loc, spot))) return res.status(404).json({ error: 'No vehicle on that spot.' });
+  await pool.query('UPDATE garage_occupancy SET vehicle_no = $1, work_desc = $2 WHERE location = $3 AND spot_id = $4', [vehicleNo, workDesc || null, loc, spot]);
+  await pool.query(
+    'UPDATE orders SET vehicle_no = $1 WHERE garage_spot = $2 AND location = $3 AND issued_at IS NULL AND cancelled_at IS NULL',
+    [vehicleNo, spot, loc]
+  );
   broadcastUpdate();
   res.json({ ok: true });
 });

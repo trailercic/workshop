@@ -166,6 +166,7 @@ async function initDb() {
       PRIMARY KEY (location, spot_id)
     );
   `);
+  await pool.query(`ALTER TABLE garage_occupancy ADD COLUMN IF NOT EXISTS work_desc TEXT;`);
   // One-time-ish backfill from tickets that are already open on a spot.
   await pool.query(`
     INSERT INTO garage_occupancy (location, spot_id, vehicle_no, parked_at, parked_by)
