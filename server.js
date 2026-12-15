@@ -527,7 +527,7 @@ app.patch('/api/orders/:id/vehicle-info', requireAuth, requireRole('narucilac', 
 });
 
 app.post('/api/orders', requireAuth, async (req, res) => {
-  const { serviceOrder, items, note, priority, isEstimate, garageSpot, vehicleNo, workDesc } = req.body || {};
+  let { serviceOrder, items, note, priority, isEstimate, garageSpot, vehicleNo, workDesc } = req.body || {};
 
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Add at least one part.' });
@@ -583,6 +583,10 @@ app.post('/api/orders', requireAuth, async (req, res) => {
     const spots = await getGarageSpots(location);
     if (!spots.some((s) => s.id === safeSpot)) safeSpot = '';
   }
+  // Requesters without the Garage Map permission can't use the garage fields.
+  const garageOk = req.user.role === 'narucilac' ? await garageAllowed(req) : true;
+  if (!garageOk) { safeSpot = ''; vehicleNo = ''; workDesc = ''; }
+
   // The spot is optional. If one is chosen, a vehicle number is required.
   const enteredVehicle = String(vehicleNo || '').trim().slice(0, 40);
   let ticketVehicle = enteredVehicle;
