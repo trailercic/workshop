@@ -82,6 +82,12 @@ function getActiveLock(orderId) {
   return lock;
 }
 
+// Vehicle number and "work to do" are for requesters (and admin) only.
+function stripPrivate(rows, role) {
+  if (role === 'narucilac' || role === 'admin') return rows;
+  return rows.map((r) => { const { vehicle_no, work_desc, ...rest } = r; return rest; });
+}
+
 function attachLockInfo(rows) {
   return rows.map((r) => {
     const lock = getActiveLock(r.id);
@@ -224,12 +230,12 @@ const ACTIVE_BOARD_WHERE = "issued_at IS NULL AND cancelled_at IS NULL AND (is_e
 // Intended for a TV/tablet permanently showing the warehouse display.
 app.get('/api/public/board', async (req, res) => {
   const { rows } = await pool.query(`SELECT * FROM orders WHERE ${ACTIVE_BOARD_WHERE} ORDER BY created_at ASC`);
-  res.json(attachLockInfo(rows));
+  res.json(stripPrivate(attachLockInfo(rows), 'public'));
 });
 
 app.get('/api/orders', requireAuth, async (req, res) => {
   const { rows } = await pool.query(`SELECT * FROM orders WHERE ${ACTIVE_BOARD_WHERE} ORDER BY created_at ASC`);
-  res.json(attachLockInfo(rows));
+  res.json(stripPrivate(attachLockInfo(rows), req.user.role));
 });
 
 // Estimator queue: orders flagged as an estimate, waiting for approval.
@@ -237,7 +243,7 @@ app.get('/api/estimates', requireAuth, requireRole('estimator', 'admin'), async 
   const { rows } = await pool.query(
     "SELECT * FROM orders WHERE is_estimate = true AND estimate_approved_at IS NULL AND issued_at IS NULL AND cancelled_at IS NULL ORDER BY created_at ASC"
   );
-  res.json(rows);
+  res.json(stripPrivate(rows, req.user.role));
 });
 
 app.post('/api/orders/:id/approve-estimate', requireAuth, requireRole('estimator', 'admin'), async (req, res) => {
@@ -352,8 +358,88 @@ app.post('/api/orders/:id/unlock', requireAuth, requireRole('magacioner', 'admin
   res.json({ ok: true });
 });
 
+// ---------- garage map ----------
+const garageLoc = (v) => (String(v || '').toUpperCase() === 'MEPA' ? 'MEPA' : 'SOHO');
+const garageRowId = (loc) => (loc === 'MEPA' ? 2 : 1);
+
+async function getGarageSpots(loc) {
+  const { rows } = await pool.query('SELECT spots FROM garage_layout WHERE id = $1', [garageRowId(garageLoc(loc))]);
+  return rows[0] && Array.isArray(rows[0].spots) ? rows[0].spots : [];
+}
+
+app.get('/api/garage', requireAuth, async (req, res) => {
+  let loc = garageLoc(req.query.location);
+  if (req.user.role === 'narucilac') {
+    // Requesters only ever see their own garage.
+    const u = await pool.query('SELECT location FROM users WHERE username = $1', [req.user.username]);
+    loc = garageLoc(u.rows[0] && u.rows[0].location);
+  }
+  res.json({ location: loc, spots: await getGarageSpots(loc) });
+});
+
+app.put('/api/garage', requireAuth, requireRole('admin'), async (req, res) => {
+  const loc = garageLoc(req.body && req.body.location);
+  const raw = req.body && req.body.spots;
+  if (!Array.isArray(raw) || raw.length > 200) return res.status(400).json({ error: 'Invalid layout.' });
+  const seen = new Set();
+  const clean = [];
+  for (const s of raw) {
+    const id = String((s && s.id) || '').trim().slice(0, 20);
+    if (!id || seen.has(id)) return res.status(400).json({ error: 'Every spot needs a unique ID.' });
+    seen.add(id);
+    const num = (v, min, max, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
+    clean.push({
+      id,
+      label: String(s.label || id).trim().slice(0, 24) || id,
+      zone: s.zone === 'outdoor' ? 'outdoor' : 'indoor',
+      x: num(s.x, 0, 1000, 0), y: num(s.y, 0, 480, 0),
+      w: num(s.w, 40, 400, 120), h: num(s.h, 40, 400, 120),
+    });
+  }
+  await pool.query(
+    `INSERT INTO garage_layout (id, spots, updated_at) VALUES ($1, $2, $3)
+     ON CONFLICT (id) DO UPDATE SET spots = EXCLUDED.spots, updated_at = EXCLUDED.updated_at`,
+    [garageRowId(loc), JSON.stringify(clean), Date.now()]
+  );
+  broadcastUpdate();
+  res.json({ ok: true, spots: clean });
+});
+
+// Requesters decide where the vehicle is: they set/move the spot on their own tickets (admin can too).
+app.patch('/api/orders/:id/garage-spot', requireAuth, requireRole('narucilac', 'admin'), async (req, res) => {
+  const { rows } = await pool.query('SELECT id, garage_spot, requester, location FROM orders WHERE id = $1', [req.params.id]);
+  if (!rows.length) return res.status(404).json({ error: 'Order not found.' });
+  if (req.user.role !== 'admin' && rows[0].requester !== req.user.username) {
+    return res.status(403).json({ error: 'You can only change the spot on your own orders.' });
+  }
+  const spot = String((req.body && req.body.spot) || '').trim();
+  if (spot) {
+    const spots = await getGarageSpots(rows[0].location);
+    if (!spots.some((s) => s.id === spot)) return res.status(400).json({ error: 'Unknown garage spot.' });
+  }
+  await pool.query('UPDATE orders SET garage_spot = $1 WHERE id = $2', [spot || null, req.params.id]);
+  await logEvent(req.params.id, 'spot', req.user.username, (rows[0].garage_spot || '—') + ' → ' + (spot || '—'));
+  broadcastUpdate();
+  res.json({ ok: true });
+});
+
+// Requesters edit the vehicle number / work description on their own tickets.
+app.patch('/api/orders/:id/vehicle-info', requireAuth, requireRole('narucilac', 'admin'), async (req, res) => {
+  const { rows } = await pool.query('SELECT id, requester FROM orders WHERE id = $1', [req.params.id]);
+  if (!rows.length) return res.status(404).json({ error: 'Order not found.' });
+  if (req.user.role !== 'admin' && rows[0].requester !== req.user.username) {
+    return res.status(403).json({ error: 'You can only edit your own orders.' });
+  }
+  const vehicleNo = String((req.body && req.body.vehicleNo) || '').trim().slice(0, 40);
+  const workDesc = String((req.body && req.body.workDesc) || '').trim().slice(0, 1000);
+  await pool.query('UPDATE orders SET vehicle_no = $1, work_desc = $2 WHERE id = $3', [vehicleNo || null, workDesc || null, req.params.id]);
+  await logEvent(req.params.id, 'vehicle_info', req.user.username);
+  broadcastUpdate();
+  res.json({ ok: true });
+});
+
 app.post('/api/orders', requireAuth, async (req, res) => {
-  const { serviceOrder, items, note, priority, isEstimate } = req.body || {};
+  const { serviceOrder, items, note, priority, isEstimate, garageSpot, vehicleNo, workDesc } = req.body || {};
 
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Add at least one part.' });
@@ -404,13 +490,21 @@ app.post('/api/orders', requireAuth, async (req, res) => {
   const location = userRow.rows[0]?.location || 'SOHO';
   const safeIsEstimate = !!isEstimate;
 
+  let safeSpot = String(garageSpot || '').trim();
+  if (safeSpot) {
+    const spots = await getGarageSpots(location);
+    if (!spots.some((s) => s.id === safeSpot)) safeSpot = '';
+  }
+  if (!safeSpot) return res.status(400).json({ error: 'Choose the garage spot where the vehicle is.' });
+
   await pool.query(
-    `INSERT INTO orders (id, service_order, requester, note, priority, status, items, location, is_estimate, created_at)
-     VALUES ($1,$2,$3,$4,$5,'novo',$6,$7,$8,$9)`,
-    [id, finalServiceOrder, req.user.username, (note || '').trim(), safePriority, JSON.stringify(cleanItems), location, safeIsEstimate, createdAt]
+    `INSERT INTO orders (id, service_order, requester, note, priority, status, items, location, is_estimate, created_at, garage_spot, vehicle_no, work_desc)
+     VALUES ($1,$2,$3,$4,$5,'novo',$6,$7,$8,$9,$10,$11,$12)`,
+    [id, finalServiceOrder, req.user.username, (note || '').trim(), safePriority, JSON.stringify(cleanItems), location, safeIsEstimate, createdAt, safeSpot || null,
+      String(vehicleNo || '').trim().slice(0, 40) || null, String(workDesc || '').trim().slice(0, 1000) || null]
   );
 
-  await logEvent(id, 'created', req.user.username, (finalServiceOrder ? finalServiceOrder : '(no SO)') + (safeIsEstimate ? ' — estimate' : ''));
+  await logEvent(id, 'created', req.user.username, (finalServiceOrder ? finalServiceOrder : '(no SO)') + (safeIsEstimate ? ' — estimate' : '') + (safeSpot ? ' — spot ' + safeSpot : ''));
 
   if (safeIsEstimate) {
     const label = finalServiceOrder || ('#' + id.slice(-6));

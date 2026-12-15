@@ -121,6 +121,45 @@ async function initDb() {
   // clearly flag it, until they act on it again.
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS estimate_returned_at BIGINT;`);
 
+  // Garage map: which bay/spot the vehicle for this order is parked in, and
+  // the hand-drawn garage layout itself (one row, edited by an admin).
+  await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS garage_spot TEXT;`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS garage_layout (
+      id         INTEGER PRIMARY KEY,
+      spots      JSONB NOT NULL DEFAULT '[]'::jsonb,
+      updated_at BIGINT
+    );
+  `);
+  const layoutCheck = await pool.query('SELECT COUNT(*)::int AS n FROM garage_layout');
+  if (layoutCheck.rows[0].n === 0) {
+    // Starter layout (indoor bays 1-8 in two rows, outdoor spots O1-O8).
+    // The admin can drag, rename, add and delete spots from the Garage Map.
+    const spots = [];
+    for (let i = 0; i < 4; i++) {
+      spots.push({ id: 'B' + (i + 1), label: 'Bay ' + (i + 1), zone: 'indoor', x: 40 + i * 150, y: 70, w: 130, h: 150 });
+      spots.push({ id: 'B' + (i + 5), label: 'Bay ' + (i + 5), zone: 'indoor', x: 40 + i * 150, y: 250, w: 130, h: 150 });
+    }
+    for (let i = 0; i < 4; i++) {
+      spots.push({ id: 'O' + (i + 1), label: 'Lot ' + (i + 1), zone: 'outdoor', x: 700 + (i % 2) * 130, y: 70 + Math.floor(i / 2) * 120, w: 110, h: 100 });
+    }
+    await pool.query('INSERT INTO garage_layout (id, spots, updated_at) VALUES (1, $1, $2)', [JSON.stringify(spots), Date.now()]);
+  }
+
+  // Vehicle number + description of the work to do. Entered by requesters
+  // and visible only to requesters (and admin) — stripped for everyone else.
+  await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS vehicle_no TEXT;`);
+  await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS work_desc TEXT;`);
+
+  // Two garages: row 1 = SOHO, row 2 = MEPA. MEPA starts as a copy of SOHO's layout.
+  const mepa = await pool.query('SELECT 1 FROM garage_layout WHERE id = 2');
+  if (!mepa.rows.length) {
+    await pool.query(
+      `INSERT INTO garage_layout (id, spots, updated_at) SELECT 2, spots, $1 FROM garage_layout WHERE id = 1`,
+      [Date.now()]
+    );
+  }
+
   // Full audit trail: one row per action taken on an order.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS order_events (
