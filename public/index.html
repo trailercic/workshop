@@ -564,6 +564,7 @@
           <button type="button" data-gloc="SOHO">SOHO</button>
           <button type="button" data-gloc="MEPA">MEPA</button>
         </div>
+        <button type="button" class="garage-btn primary" id="g-park-btn" style="display:none;">+ Park vehicle (no parts)</button>
         <button type="button" class="garage-btn" id="g-edit-btn" style="display:none;">Edit map</button>
         <span id="g-edit-tools" style="display:none; gap:8px; flex-wrap:wrap;">
           <button type="button" class="garage-btn" id="g-add-in">+ Indoor spot</button>
@@ -584,6 +585,7 @@
       </div>
       <div class="garage-svg-box"><svg class="garage-svg" id="garage-svg" viewBox="0 0 1000 480"></svg></div>
       <div class="garage-detail" id="garage-edit-panel" style="display:none;"></div>
+      <div class="garage-detail" id="garage-park-panel" style="display:none;"></div>
       <div class="garage-detail" id="garage-detail"></div>
       <div class="garage-detail" id="garage-unplaced"></div>
     </div>
@@ -1726,7 +1728,9 @@
   let garageLocation = 'SOHO'; // which garage the map view is showing
   const layoutCache = { SOHO: [], MEPA: [] };
   const occCache = { SOHO: {}, MEPA: {} }; // spot id -> vehicle number (or true when hidden)
+  const workCache = { SOHO: {}, MEPA: {} }; // spot id -> work description of the parked vehicle
   const toOccMap = (arr) => { const m = {}; (arr || []).forEach(o => { m[o.spot] = o.vehicle_no || true; }); return m; };
+  const toWorkMap = (arr) => { const m = {}; (arr || []).forEach(o => { if(o.work_desc) m[o.spot] = o.work_desc; }); return m; };
   let garageOrders = [];
   let garageSelected = null;
   let garageEditing = false;
@@ -1745,11 +1749,12 @@
         const [a, b] = await Promise.all([api('/api/garage?location=SOHO'), api('/api/garage?location=MEPA')]);
         layoutCache.SOHO = a.spots || []; layoutCache.MEPA = b.spots || [];
         occCache.SOHO = toOccMap(a.occupancy); occCache.MEPA = toOccMap(b.occupancy);
+        workCache.SOHO = toWorkMap(a.occupancy); workCache.MEPA = toWorkMap(b.occupancy);
         garageSpots = layoutCache[garageLocation];
       } else {
         const r0 = await api('/api/garage');
         garageLocation = r0.location; layoutCache[r0.location] = r0.spots || []; garageSpots = layoutCache[r0.location];
-        occCache[r0.location] = toOccMap(r0.occupancy);
+        occCache[r0.location] = toOccMap(r0.occupancy); workCache[r0.location] = toWorkMap(r0.occupancy);
       }
     } catch(e){ /* keep old */ }
   }
@@ -1772,12 +1777,12 @@
   }
 
   async function refreshGarage(force){
-    if((garageEditing || document.querySelector('.gv-no')) && !force) return;
+    if((garageEditing || document.querySelector('.gv-no') || $('garage-park-panel').style.display === '') && !force) return;
     try{
       const isReq = currentUser.role === 'narucilac';
       const [layout, ords] = await Promise.all([api('/api/garage' + (isReq ? '' : '?location=' + garageLocation)), api('/api/orders')]);
       if(isReq) garageLocation = layout.location;
-      occCache[garageLocation] = toOccMap(layout.occupancy);
+      occCache[garageLocation] = toOccMap(layout.occupancy); workCache[garageLocation] = toWorkMap(layout.occupancy);
       if(!garageEditing){ garageSpots = layout.spots || []; layoutCache[garageLocation] = garageSpots; }
       garageOrders = ords.filter(o => o.location === garageLocation);
       renderGarage();
@@ -1879,6 +1884,7 @@
     const showSw = currentUser && currentUser.role !== 'narucilac' && !garageEditing;
     $('g-loc-switch').style.display = showSw ? '' : 'none';
     $('g-loc-switch').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.gloc === garageLocation));
+    $('g-park-btn').style.display = (!garageEditing && currentUser && (currentUser.role === 'admin' || currentUser.role === 'narucilac')) ? '' : 'none';
     $('g-edit-btn').style.display = (!garageEditing && currentUser && currentUser.role === 'admin') ? '' : 'none';
     $('g-edit-tools').style.display = garageEditing ? 'inline-flex' : 'none';
     $('garage-edit-panel').style.display = garageEditing ? '' : 'none';
@@ -1978,9 +1984,12 @@
     const occ = spotOcc(sp.id);
     const canLeave = !!occ && currentUser && (currentUser.role === 'admin' || currentUser.role === 'narucilac');
     box.innerHTML = `<h3>${escapeHtml(sp.label)} <span class="g-badge">${sp.zone}</span>${occ && occ !== true ? ' <span class="g-badge" style="background:#2f4a5e;">🚛 ' + escapeHtml(occ) + '</span>' : ''}</h3>` +
-      (canLeave ? '<div style="margin-bottom:10px;"><button type="button" class="garage-btn danger" id="g-left-btn">Vehicle left — free this spot</button></div>' : '') +
+      (occ && workCache[garageLocation] && workCache[garageLocation][sp.id] && canSeeVehicleInfo() ? '<div class="g-meta" style="white-space:pre-wrap;color:#fff;">🔧 ' + escapeHtml(workCache[garageLocation][sp.id]) + '</div>' : '') +
+      (canLeave ? '<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="garage-btn" id="g-vedit-btn">Edit vehicle / work</button><button type="button" class="garage-btn danger" id="g-left-btn">Vehicle left — free this spot</button></div>' : '') +
       (t.length ? t.map(ticketHtml).join('') : (occ ? '<div class="garage-hint">A vehicle is parked here, but it has no open orders.</div>' : '<div class="garage-hint">This spot is empty.</div>'));
     bindMoveSelects(box);
+    const vedit = $('g-vedit-btn');
+    if(vedit) vedit.addEventListener('click', () => openParkPanel(sp.id));
     const left = $('g-left-btn');
     if(left) left.addEventListener('click', async () => {
       if(!confirm('Has the vehicle left? The spot will be freed' + (t.length ? ' and its ' + t.length + ' open order(s) will lose their spot.' : '.'))) return;
@@ -2000,6 +2009,40 @@
     box.innerHTML = `<h3>No spot assigned (${t.length})</h3>` + t.map(ticketHtml).join('');
     bindMoveSelects(box);
   }
+
+  // ----- park a vehicle without a parts ticket / edit the vehicle on a spot -----
+  function openParkPanel(editSpotId){
+    const box = $('garage-park-panel');
+    const editing = !!editSpotId;
+    const curVeh = editing ? spotOcc(editSpotId) : null;
+    const curWork = editing ? ((workCache[garageLocation] || {})[editSpotId] || '') : '';
+    const sorted = (z) => garageSpots.filter(sp => sp.zone === z).sort((a,b) => a.label.localeCompare(b.label, undefined, {numeric:true}));
+    const opt = (sp) => `<option value="${escapeHtml(sp.id)}">${escapeHtml(sp.label)}</option>`;
+    const free = (z) => sorted(z).filter(sp => !spotOcc(sp.id));
+    box.style.display = '';
+    box.innerHTML = `
+      <h3>${editing ? 'Edit vehicle — ' + escapeHtml(spotLabel(editSpotId, garageLocation)) : 'Park a vehicle without parts'}</h3>
+      <div class="garage-edit-form" style="flex-direction:column;align-items:stretch;max-width:460px;">
+        ${editing ? '' : `<div><label>Spot (empty spots only)</label><select id="gp-spot" class="spot-select"><option value="">— choose spot —</option><optgroup label="Indoor">${free('indoor').map(opt).join('')}</optgroup><optgroup label="Outdoor">${free('outdoor').map(opt).join('')}</optgroup></select></div>`}
+        <div><label>Vehicle number</label><input id="gp-no" maxlength="40" value="${escapeHtml(curVeh && curVeh !== true ? curVeh : '')}" style="width:100%;"></div>
+        <div><label>Work to be done</label><textarea id="gp-work" maxlength="1000" rows="3" style="width:100%;background:var(--bg);color:var(--paper);border:1px solid var(--line);padding:6px 8px;font-family:var(--font-mono);font-size:12px;">${escapeHtml(curWork)}</textarea></div>
+        <div class="login-error" id="gp-error"></div>
+        <div><button type="button" class="garage-btn primary" id="gp-save">${editing ? 'Save' : 'Park vehicle'}</button> <button type="button" class="garage-btn" id="gp-cancel">Cancel</button></div>
+      </div>`;
+    $('gp-cancel').addEventListener('click', () => { box.style.display = 'none'; box.innerHTML = ''; refreshGarage(true); });
+    $('gp-save').addEventListener('click', async () => {
+      const err = $('gp-error'); err.classList.remove('show');
+      const body = { spot: editing ? editSpotId : $('gp-spot').value, vehicleNo: $('gp-no').value.trim(), workDesc: $('gp-work').value.trim(), location: garageLocation };
+      try{
+        await api(editing ? '/api/garage/vehicle' : '/api/garage/park', { method: editing ? 'PATCH' : 'POST', body: JSON.stringify(body) });
+        if(!editing) garageSelected = body.spot;
+        box.style.display = 'none'; box.innerHTML = '';
+        await refreshGarage(true);
+      } catch(e){ err.textContent = e.message; err.classList.add('show'); }
+    });
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  $('g-park-btn').addEventListener('click', () => openParkPanel(null));
 
   // ----- admin: edit the layout -----
   function attachDragHandlers(svg){
