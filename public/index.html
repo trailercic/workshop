@@ -1746,6 +1746,12 @@
 
   async function loadSpotOptions(){
     await loadGarageLayout();
+    let occ = {};
+    try{
+      (await api('/api/orders')).forEach(o => {
+        if(o.garage_spot && o.location === ((currentUser.role === 'narucilac' ? garageLocation : 'SOHO'))) occ[o.garage_spot] = o.vehicle_no || true;
+      });
+    } catch(e){ /* optional hint only */ }
     const sel = $('f-spot');
     const cur = sel.value;
     sel.innerHTML = '<option value="">— choose spot —</option>';
@@ -1754,7 +1760,7 @@
       if(!list.length) return;
       const g = document.createElement('optgroup');
       g.label = zone === 'indoor' ? 'Indoor' : 'Outdoor';
-      list.forEach(sp => { const o = document.createElement('option'); o.value = sp.id; o.textContent = sp.label; g.appendChild(o); });
+      list.forEach(sp => { const o = document.createElement('option'); o.value = sp.id; o.textContent = sp.label + (occ[sp.id] ? ' — occupied' + (occ[sp.id] !== true ? ' (' + occ[sp.id] + ')' : '') : ''); g.appendChild(o); });
       sel.appendChild(g);
     });
     sel.value = cur;
