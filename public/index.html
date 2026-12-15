@@ -224,6 +224,54 @@
   body.screen-mode .card.urgent:hover{ border-color: var(--red); }
 
   .admin-grid{ display:grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items:start; }
+  /* ---------- garage map ---------- */
+  .garage-wrap{ max-width: 1200px; margin: 0 auto; }
+  .garage-toolbar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+  .garage-toolbar h2{ font-family: var(--font-display); text-transform:uppercase; letter-spacing:2px; font-size:22px; margin:0 auto 0 0; }
+  .garage-btn{ font-family: var(--font-mono); font-size:11px; letter-spacing:0.5px; text-transform:uppercase; background: var(--panel-raised); border:1px solid var(--line); color: var(--paper); padding:8px 12px; border-radius:2px; cursor:pointer; }
+  .garage-btn.primary{ background: var(--amber); color:#1b1d18; border-color: var(--amber); font-weight:700; }
+  .garage-btn.danger{ color:#ff8a5c; }
+  .garage-legend{ display:flex; flex-wrap:wrap; gap:14px; font-family: var(--font-mono); font-size:11px; color: var(--paper-dim); margin-bottom:10px; }
+  .garage-legend i{ display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:5px; vertical-align:-2px; }
+  .garage-svg-box{ background: var(--panel); border:1px solid var(--line); padding:8px; }
+  svg.garage-svg{ width:100%; height:auto; display:block; touch-action:none; user-select:none; }
+  .zone-rect{ fill: rgba(255,255,255,0.025); stroke: var(--line); stroke-width:2; }
+  .zone-rect.outdoor{ stroke-dasharray: 8 6; }
+  .zone-title{ font-family: var(--font-display); font-size:15px; letter-spacing:4px; fill: var(--paper-dim); text-transform:uppercase; }
+  .spot rect.body{ fill: #2c2e25; stroke: #5a5d4d; stroke-width:2; }
+  .spot{ cursor:pointer; }
+  .spot.selected rect.body{ stroke: #fff; stroke-width:4; }
+  .spot .sp-label{ font-family: var(--font-mono); font-size:13px; fill: var(--paper-dim); }
+  .spot .sp-so{ font-family: var(--font-display); font-size:17px; font-weight:700; fill:#fff; letter-spacing:0.5px; }
+  .spot .sp-sub{ font-family: var(--font-mono); font-size:12px; fill:#fff; }
+  .spot.st-none rect.body{ fill:#262820; }
+  .spot.st-steel rect.body{ fill:#2f4a5e; stroke:#6a93b0; }
+  .spot.st-amber rect.body{ fill:#6b4a00; stroke: var(--amber); }
+  .spot.st-yellow rect.body{ fill:#6b5400; stroke:#ffd23c; }
+  .spot.st-red rect.body{ fill:#7a2a08; stroke:#ff5a1f; }
+  .spot.st-green rect.body{ fill:#2a5a2a; stroke:#3bd33b; }
+  .spot.st-grey rect.body{ fill:#3a3a3a; stroke:#888; }
+  .spot .urgent-mark{ fill:#ff3b1f; }
+  .garage-detail{ margin-top:14px; background: var(--panel); border:1px solid var(--line); padding:16px 18px; }
+  .garage-detail h3{ font-family: var(--font-display); text-transform:uppercase; letter-spacing:1.5px; margin:0 0 10px; font-size:18px; }
+  .g-ticket{ border:1px solid var(--line); background: var(--panel-raised); padding:10px 12px; margin-bottom:10px; border-radius:2px; }
+  .g-ticket-head{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+  .g-ticket-so{ font-family: var(--font-display); font-size:20px; font-weight:700; color:#fff; }
+  .g-badge{ font-family: var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:0.5px; padding:3px 7px; border-radius:2px; background:#3c3e33; color:#fff; }
+  .g-badge.b-novo{ background:#2f4a5e; } .g-badge.b-u_obradi{ background:#8a5f00; } .g-badge.b-ceka_delove{ background:#8a6c00; } .g-badge.b-spremno{ background:#2a6a2a; } .g-badge.b-estimates{ background:#555; }
+  .g-meta{ font-family: var(--font-mono); font-size:11px; color: var(--paper-dim); margin:4px 0 8px; }
+  .g-item{ display:flex; align-items:center; gap:8px; font-size:14px; color:#fff; padding:3px 0; }
+  .g-item .gdot{ width:11px; height:11px; border-radius:50%; background:#6b6d5d; flex:none; }
+  .g-item.s-green .gdot{ background:#3bd33b; } .g-item.s-yellow .gdot{ background:#ffd23c; } .g-item.s-red .gdot{ background:#ff5a1f; }
+  .g-item.s-removed{ text-decoration: line-through; text-decoration-color:#ff2d2d; text-decoration-thickness:3px; opacity:.7; }
+  .g-item .gq{ margin-left:auto; font-family: var(--font-mono); color: var(--paper-dim); }
+  .g-move{ display:flex; gap:6px; align-items:center; margin-top:8px; }
+  .g-move select, .garage-edit-form input, .garage-edit-form select{ background: var(--bg); color: var(--paper); border:1px solid var(--line); padding:6px 8px; font-family: var(--font-mono); font-size:12px; border-radius:2px; }
+  .garage-edit-form{ display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+  .garage-edit-form label{ display:block; font-family: var(--font-mono); font-size:10px; text-transform:uppercase; color: var(--paper-dim); margin-bottom:3px; }
+  .garage-hint{ font-family: var(--font-mono); font-size:11px; color: var(--paper-dim); margin-top:8px; }
+  .spot-select{ width:100%; background: var(--bg); color: var(--paper); border:1px solid var(--line); padding:10px; font-family: var(--font-body); font-size:15px; border-radius:2px; }
+  .spot-chip{ display:inline-block; font-family: var(--font-mono); font-size:10px; background:#2f4a5e; color:#fff; padding:2px 6px; border-radius:2px; margin-left:6px; letter-spacing:0.5px; }
   .panel{ background: var(--panel); border: 1px solid var(--line); padding: 18px 18px 20px; }
   .panel h2{ font-family: var(--font-display); font-size:15px; text-transform:uppercase; letter-spacing:1.5px; margin:0 0 14px; color: var(--paper); border-bottom:1px solid var(--line); padding-bottom:10px; }
   table.users{ width:100%; border-collapse: collapse; font-size:13px; }
@@ -359,6 +407,21 @@
         </div>
 
         <div class="field">
+          <label for="f-spot">Garage Spot (where is the vehicle?) *</label>
+          <select id="f-spot" class="spot-select"><option value="">— choose spot —</option></select>
+        </div>
+
+        <div class="field">
+          <label for="f-vehicle">Vehicle Number</label>
+          <input id="f-vehicle" type="text" maxlength="40" placeholder="e.g. Unit 214" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="f-work">Work to be done (seen by requesters only)</label>
+          <textarea id="f-work" maxlength="1000" placeholder="e.g. Brake service, replace air filter, check leaking hose..."></textarea>
+        </div>
+
+        <div class="field">
           <label>Parts Needed <span class="items-count" id="items-count">1</span></label>
           <div id="items-list"></div>
           <button type="button" class="add-item-btn" id="add-item-btn">+ Add Part</button>
@@ -489,6 +552,37 @@
     </div>
   </div>
 
+  <div id="view-garage" class="view">
+    <div class="garage-wrap">
+      <div class="garage-toolbar">
+        <h2>Garage Map <span id="g-loc-title" style="color:var(--amber);"></span></h2>
+        <div class="switch" id="g-loc-switch" style="display:none;">
+          <button type="button" data-gloc="SOHO">SOHO</button>
+          <button type="button" data-gloc="MEPA">MEPA</button>
+        </div>
+        <button type="button" class="garage-btn" id="g-edit-btn" style="display:none;">Edit map</button>
+        <span id="g-edit-tools" style="display:none; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="garage-btn" id="g-add-in">+ Indoor spot</button>
+          <button type="button" class="garage-btn" id="g-add-out">+ Outdoor spot</button>
+          <button type="button" class="garage-btn primary" id="g-save">Save map</button>
+          <button type="button" class="garage-btn" id="g-cancel">Cancel</button>
+        </span>
+      </div>
+      <div class="garage-legend">
+        <span><i style="background:#2f4a5e"></i>New</span>
+        <span><i style="background:#8a5f00"></i>In progress</span>
+        <span><i style="background:#8a6c00"></i>Waiting for parts</span>
+        <span><i style="background:#c1440e"></i>Part missing</span>
+        <span><i style="background:#2a6a2a"></i>Ready</span>
+        <span><i style="background:#262820;border:1px solid #5a5d4d"></i>Empty</span>
+      </div>
+      <div class="garage-svg-box"><svg class="garage-svg" id="garage-svg" viewBox="0 0 1000 480"></svg></div>
+      <div class="garage-detail" id="garage-edit-panel" style="display:none;"></div>
+      <div class="garage-detail" id="garage-detail"></div>
+      <div class="garage-detail" id="garage-unplaced"></div>
+    </div>
+  </div>
+
   <div id="view-estimates" class="view">
     <div class="panel">
       <h2>Estimates</h2>
@@ -520,8 +614,8 @@
   let pollTimer = null;
 
   const ROLE_LABEL = { narucilac: 'Requester', magacioner: 'Warehouse', admin: 'Admin', estimator: 'Estimator' };
-  const ROLE_VIEWS = { narucilac: ['order'], magacioner: ['display'], estimator: ['estimates'], admin: ['order','display','admin','history','estimates'] };
-  const VIEW_LABEL = { order: 'Order Parts', display: 'Display', admin: 'Users', history: 'History', mytickets: 'Manage Tickets', estimates: 'Estimates', trackown: 'Track Orders' };
+  const ROLE_VIEWS = { narucilac: ['order','garage'], magacioner: ['display','garage'], estimator: ['estimates'], admin: ['order','display','garage','admin','history','estimates'] };
+  const VIEW_LABEL = { order: 'Order Parts', display: 'Display', garage: 'Garage Map', admin: 'Users', history: 'History', mytickets: 'Manage Tickets', estimates: 'Estimates', trackown: 'Track Orders' };
 
   function getUserViews(){
     const base = ROLE_VIEWS[currentUser.role] || [];
@@ -623,7 +717,7 @@
   }
 
   function setView(view){
-    ['login','order','display','admin','history','mytickets','estimates','trackown'].forEach(v => $('view-' + v).classList.toggle('active', v === view));
+    ['login','order','display','garage','admin','history','mytickets','estimates','trackown'].forEach(v => $('view-' + v).classList.toggle('active', v === view));
     if(currentUser){
       document.querySelectorAll('#topbar-right .switch button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     }
@@ -633,6 +727,9 @@
       buildBoardSkeleton();
       refreshOrders();
       startPolling();
+    } else if(view === 'garage'){
+      startPolling(refreshGarage);
+      refreshGarage(true);
     } else if(view === 'admin'){
       refreshUsers();
     } else if(view === 'history'){
@@ -645,6 +742,7 @@
       refreshMyOrderStatus();
     } else if(view === 'order'){
       setNextNum();
+      loadSpotOptions();
       if($('items-list').children.length === 0) resetItemRows();
     }
   }
@@ -659,17 +757,19 @@
     stopLiveUpdates();
     try{
       sseSource = new EventSource('/api/events');
-      sseSource.onmessage = () => { if(!isEditingNote()) refreshOrders(); };
+      sseSource.onmessage = () => { if(!isEditingNote()) liveHandler(); };
       sseSource.onerror = () => { /* browser auto-reconnects; the 60s poll below covers any gap */ };
     } catch(e){ /* SSE unsupported or blocked — polling still covers updates */ }
   }
   function stopLiveUpdates(){ if(sseSource){ sseSource.close(); sseSource = null; } }
 
-  function startPolling(){
+  let liveHandler = () => refreshOrders();
+  function startPolling(handler){
     stopPolling();
-    pollTimer = setInterval(() => { if(!isEditingNote()) refreshOrders(); }, 60000);
+    liveHandler = handler || (() => refreshOrders());
+    pollTimer = setInterval(() => { if(!isEditingNote()) liveHandler(); }, 60000);
     startLiveUpdates();
-    if(SCREEN_MODE) startAutoScroll();
+    if(SCREEN_MODE && !handler) startAutoScroll();
   }
   function stopPolling(){
     if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
@@ -801,6 +901,11 @@
     const errEl = $('order-error');
     errEl.classList.remove('show');
 
+    if(!$('f-spot').value){
+      errEl.textContent = 'Choose the garage spot where the vehicle is.';
+      errEl.classList.add('show');
+      return;
+    }
     if(items.length === 0){
       errEl.textContent = 'Add at least one part.';
       errEl.classList.add('show');
@@ -811,7 +916,7 @@
     $('submit-btn').textContent = 'Sending...';
 
     try{
-      const result = await api('/api/orders', { method: 'POST', body: JSON.stringify({ serviceOrder, items, note, priority, isEstimate: $('f-estimate').checked }) });
+      const result = await api('/api/orders', { method: 'POST', body: JSON.stringify({ serviceOrder, items, note, priority, isEstimate: $('f-estimate').checked, garageSpot: $('f-spot').value, vehicleNo: $('f-vehicle').value.trim(), workDesc: $('f-work').value.trim() }) });
       $('confirm-num').textContent = result.ticket;
       const soNote = $('confirm-so-note');
       if(result.serviceOrder && serviceOrder && result.serviceOrder.toLowerCase() !== serviceOrder.toLowerCase()){
@@ -831,7 +936,7 @@
   });
 
   $('confirm-new').addEventListener('click', () => {
-    $('f-service-order').value = ''; $('f-note').value = ''; $('f-estimate').checked = false;
+    $('f-service-order').value = ''; $('f-note').value = ''; $('f-estimate').checked = false; $('f-spot').value = ''; $('f-vehicle').value = ''; $('f-work').value = '';
     resetItemRows();
     document.querySelectorAll('.priority-toggle button').forEach(b => b.classList.remove('active'));
     document.querySelector('.priority-toggle button[data-p="normal"]').classList.add('active');
@@ -882,6 +987,7 @@
   async function refreshOrders(){
     try{
       orders = await api(SCREEN_MODE ? '/api/public/board' : '/api/orders');
+      if(!SCREEN_MODE && !garageSpots.length) await loadGarageLayout();
       renderBoard();
     } catch(e){
       if(!SCREEN_MODE && e.status === 401){ logout(); }
@@ -974,7 +1080,7 @@
       // Minimal view: service order, requester, and order time — parts stay
       // hidden until someone claims it.
       card.innerHTML = `
-        <div class="part">${label}</div>
+        <div class="part">${label}${o.garage_spot ? `<span class="spot-chip">📍 ${escapeHtml(spotLabel(o.garage_spot, o.location))}</span>` : ''}</div>
         <div class="meta"><span>${escapeHtml(o.requester)}</span><span>${clockTime(Number(o.created_at))} · ${timeAgo(Number(o.created_at))}</span></div>
         <div class="actions"></div>
       `;
@@ -1003,7 +1109,7 @@
       const panelOpen = openNotePanels.has(o.id);
       const draftText = noteDrafts.has(o.id) ? noteDrafts.get(o.id) : (o.note || '');
       card.innerHTML = `
-        <div class="part">${label}</div>
+        <div class="part">${label}${o.garage_spot ? `<span class="spot-chip">📍 ${escapeHtml(spotLabel(o.garage_spot, o.location))}</span>` : ''}</div>
         <div class="meta"><span>${escapeHtml(o.requester)}</span><span>${clockTime(Number(o.created_at))} · ${timeAgo(Number(o.created_at))}</span></div>
         <div class="items-preview">${itemsHtml}</div>
         ${o.note ? `<button type="button" class="note-toggle">📝 Note</button>` : (canEditNote ? `<button type="button" class="note-toggle">+ Add Note</button>` : '')}
@@ -1604,9 +1710,345 @@
     });
   }
 
+
+  // ---------- garage map ----------
+  let garageSpots = [];
+  let garageLocation = 'SOHO'; // which garage the map view is showing
+  const layoutCache = { SOHO: [], MEPA: [] };
+  let garageOrders = [];
+  let garageSelected = null;
+  let garageEditing = false;
+  let garageDraft = null;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function spotLabel(id, loc){
+    const sp = (layoutCache[loc] || garageSpots).find(x => x.id === id);
+    return sp ? sp.label : id;
+  }
+
+  async function loadGarageLayout(){
+    try{
+      const loc = (currentUser && currentUser.role === 'narucilac') ? undefined : 'x';
+      if(loc){
+        const [a, b] = await Promise.all([api('/api/garage?location=SOHO'), api('/api/garage?location=MEPA')]);
+        layoutCache.SOHO = a.spots || []; layoutCache.MEPA = b.spots || [];
+        garageSpots = layoutCache[garageLocation];
+      } else {
+        const r0 = await api('/api/garage');
+        garageLocation = r0.location; layoutCache[r0.location] = r0.spots || []; garageSpots = layoutCache[r0.location];
+      }
+    } catch(e){ /* keep old */ }
+  }
+
+  async function loadSpotOptions(){
+    await loadGarageLayout();
+    const sel = $('f-spot');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">— choose spot —</option>';
+    ['indoor','outdoor'].forEach(zone => {
+      const list = (currentUser.role === 'narucilac' ? garageSpots : layoutCache.SOHO).filter(sp => sp.zone === zone).sort((a,b) => a.label.localeCompare(b.label, undefined, {numeric:true}));
+      if(!list.length) return;
+      const g = document.createElement('optgroup');
+      g.label = zone === 'indoor' ? 'Indoor' : 'Outdoor';
+      list.forEach(sp => { const o = document.createElement('option'); o.value = sp.id; o.textContent = sp.label; g.appendChild(o); });
+      sel.appendChild(g);
+    });
+    sel.value = cur;
+  }
+
+  async function refreshGarage(force){
+    if((garageEditing || document.querySelector('.gv-no')) && !force) return;
+    try{
+      const isReq = currentUser.role === 'narucilac';
+      const [layout, ords] = await Promise.all([api('/api/garage' + (isReq ? '' : '?location=' + garageLocation)), api('/api/orders')]);
+      if(isReq) garageLocation = layout.location;
+      if(!garageEditing){ garageSpots = layout.spots || []; layoutCache[garageLocation] = garageSpots; }
+      garageOrders = ords.filter(o => o.location === garageLocation);
+      renderGarage();
+    } catch(e){
+      if(e.status === 401) logout();
+    }
+  }
+
+  function ticketsAt(spotId){ return garageOrders.filter(o => o.garage_spot === spotId); }
+
+  function spotState(tickets){
+    if(!tickets.length) return 'none';
+    let anyRed = false, anyWait = false, anyWork = false, anyNew = false, anyEst = false, anyReady = false;
+    tickets.forEach(o => {
+      const st = getBoardStage(o);
+      if(st === 'spremno') { anyReady = true; return; }
+      if(st === 'estimates') { anyEst = true; return; }
+      if(st === 'novo') { anyNew = true; return; }
+      if(st === 'ceka_delove') anyWait = true; else anyWork = true;
+      (o.items || []).forEach(it => { if(it.state === 'red') anyRed = true; });
+    });
+    if(anyRed) return 'red';
+    if(anyWait) return 'yellow';
+    if(anyWork) return 'amber';
+    if(anyNew) return 'steel';
+    if(anyEst) return 'grey';
+    return anyReady ? 'green' : 'none';
+  }
+
+  function itemProgress(o){
+    const act = (o.items || []).filter(it => it.state !== 'removed');
+    const st = getBoardStage(o);
+    const done = st === 'spremno' ? act.length : act.filter(it => it.state === 'green').length;
+    return { done, total: act.length };
+  }
+
+  function svgEl(name, attrs, text){
+    const el = document.createElementNS(SVG_NS, name);
+    Object.keys(attrs || {}).forEach(k => el.setAttribute(k, attrs[k]));
+    if(text !== undefined) el.textContent = text;
+    return el;
+  }
+  function fit(str, n){ str = String(str || ''); return str.length > n ? str.slice(0, n - 1) + '…' : str; }
+
+  function renderGarage(){
+    const svg = $('garage-svg');
+    svg.innerHTML = '';
+    const spots = garageEditing ? garageDraft : garageSpots;
+
+    // Zone backgrounds are drawn around the spots themselves: indoor spots
+    // form one box, outdoor spots form one box per separate block.
+    const drawZone = (list, cls, title) => {
+      if(!list.length) return;
+      const x1 = Math.min(...list.map(a => a.x)) - 10, y1 = Math.min(...list.map(a => a.y)) - 8;
+      const x2 = Math.max(...list.map(a => a.x + a.w)) + 10, y2 = Math.max(...list.map(a => a.y + a.h)) + 8;
+      svg.appendChild(svgEl('rect', { class: 'zone-rect' + cls, x: x1, y: y1, width: x2 - x1, height: y2 - y1, rx: 8 }));
+      svg.appendChild(svgEl('text', { class: 'zone-title', x: x1 + 10, y: y1 - 6 }, title));
+    };
+    drawZone(spots.filter(a => a.zone !== 'outdoor'), '', 'Indoor');
+    const outs = spots.filter(a => a.zone === 'outdoor').sort((a, b) => a.y - b.y);
+    const blocks = [];
+    outs.forEach(o => {
+      const last = blocks[blocks.length - 1];
+      if(last && o.y <= Math.max(...last.map(a => a.y + a.h)) + 40) last.push(o); else blocks.push([o]);
+    });
+    blocks.forEach(b => drawZone(b, ' outdoor', 'Outdoor'));
+
+    spots.forEach(sp => {
+      const tickets = garageEditing ? [] : ticketsAt(sp.id);
+      const g = svgEl('g', { class: 'spot st-' + spotState(tickets) + (garageSelected === sp.id ? ' selected' : ''), 'data-id': sp.id });
+      g.appendChild(svgEl('rect', { class: 'body', x: sp.x, y: sp.y, width: sp.w, height: sp.h, rx: 6 }));
+      g.appendChild(svgEl('text', { class: 'sp-label', x: sp.x + 8, y: sp.y + 18 }, fit(sp.label, Math.max(6, Math.floor(sp.w / 8)))));
+      if(tickets.length){
+        const maxChars = Math.max(6, Math.floor(sp.w / 9.5));
+        tickets.slice(0, 3).forEach((o, i) => {
+          const so = o.vehicle_no || o.service_order || ('#' + o.id.slice(-6));
+          g.appendChild(svgEl('text', { class: 'sp-so', x: sp.x + 8, y: sp.y + 44 + i * 24 }, fit(so, maxChars)));
+        });
+        if(tickets.length > 3) g.appendChild(svgEl('text', { class: 'sp-sub', x: sp.x + 8, y: sp.y + 44 + 3 * 24 }, '+' + (tickets.length - 3) + ' more'));
+        let done = 0, total = 0;
+        tickets.forEach(o => { const p = itemProgress(o); done += p.done; total += p.total; });
+        g.appendChild(svgEl('text', { class: 'sp-sub', x: sp.x + 8, y: sp.y + sp.h - 10 }, done + '/' + total + ' parts'));
+        if(tickets.some(o => o.priority === 'hitno')) g.appendChild(svgEl('circle', { class: 'urgent-mark', cx: sp.x + sp.w - 14, cy: sp.y + 14, r: 7 }));
+      }
+      svg.appendChild(g);
+    });
+
+    if(garageEditing) attachDragHandlers(svg);
+    else svg.querySelectorAll('.spot').forEach(g => g.addEventListener('click', () => { garageSelected = g.dataset.id; renderGarage(); }));
+
+    $('g-loc-title').textContent = '· ' + garageLocation;
+    const showSw = currentUser && currentUser.role !== 'narucilac' && !garageEditing;
+    $('g-loc-switch').style.display = showSw ? '' : 'none';
+    $('g-loc-switch').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.gloc === garageLocation));
+    $('g-edit-btn').style.display = (!garageEditing && currentUser && currentUser.role === 'admin') ? '' : 'none';
+    $('g-edit-tools').style.display = garageEditing ? 'inline-flex' : 'none';
+    $('garage-edit-panel').style.display = garageEditing ? '' : 'none';
+    $('garage-detail').style.display = garageEditing ? 'none' : '';
+    $('garage-unplaced').style.display = garageEditing ? 'none' : '';
+    if(garageEditing) renderEditPanel(); else { renderGarageDetail(); renderUnplaced(); }
+  }
+
+  function spotOptionsHtml(selected){
+    const opt = (sp) => {
+      const n = ticketsAt(sp.id).length;
+      return `<option value="${escapeHtml(sp.id)}"${sp.id === selected ? ' selected' : ''}>${escapeHtml(sp.label)}${n ? ' (' + n + ' ticket' + (n > 1 ? 's' : '') + ')' : ''}</option>`;
+    };
+    const sorted = (z) => garageSpots.filter(sp => sp.zone === z).sort((a,b) => a.label.localeCompare(b.label, undefined, {numeric:true}));
+    return `<option value="">— no spot —</option><optgroup label="Indoor">${sorted('indoor').map(opt).join('')}</optgroup><optgroup label="Outdoor">${sorted('outdoor').map(opt).join('')}</optgroup>`;
+  }
+
+  const STAGE_LABEL = { estimates: 'Estimate', novo: 'New', u_obradi: 'In progress', ceka_delove: 'Waiting for parts', spremno: 'Ready' };
+
+  function ticketHtml(o){
+    const st = getBoardStage(o);
+    const so = o.service_order ? escapeHtml(o.service_order) : ('#' + escapeHtml(o.id.slice(-6)));
+    const items = (o.items || []).map(it => {
+      const state = it.state === 'removed' ? 'removed' : (st === 'spremno' ? 'green' : (it.state || 'none'));
+      return `<div class="g-item s-${state}"><span class="gdot"></span><span>${escapeHtml(it.part)}</span><span class="gq">×${it.qty}</span></div>`;
+    }).join('');
+    const p = itemProgress(o);
+    return `
+      <div class="g-ticket" data-id="${escapeHtml(o.id)}">
+        <div class="g-ticket-head">
+          <span class="g-ticket-so">${so}${o.priority === 'hitno' ? ' <span class="g-badge" style="background:#c1440e">Urgent</span>' : ''}</span>
+          <span class="g-badge b-${st}">${STAGE_LABEL[st] || st}</span>
+        </div>
+        <div class="g-meta">${escapeHtml(o.requester)} · ${o.location} · ${clockTime(Number(o.created_at))} · ${p.done}/${p.total} parts</div>
+        ${o.note ? `<div class="g-meta" style="font-style:italic;">“${escapeHtml(o.note)}”</div>` : ''}
+        ${canSeeVehicleInfo() ? vehicleInfoHtml(o) : ''}
+        ${items}
+        ${(currentUser.role === 'admin' || o.requester === currentUser.username) ? `<div class="g-move"><span class="g-meta" style="margin:0;">Move to:</span><select class="g-move-sel" data-id="${escapeHtml(o.id)}">${spotOptionsHtml(o.garage_spot)}</select></div>` : ''}
+      </div>`;
+  }
+
+  function canSeeVehicleInfo(){ return currentUser && (currentUser.role === 'narucilac' || currentUser.role === 'admin'); }
+  function canEditVehicleInfo(o){ return currentUser && (currentUser.role === 'admin' || o.requester === currentUser.username); }
+
+  function vehicleInfoHtml(o){
+    const edit = canEditVehicleInfo(o);
+    return `<div class="g-vinfo" data-id="${escapeHtml(o.id)}">
+      <div class="g-meta" style="margin:6px 0 2px;">🚛 Vehicle: <b style="color:#fff;">${o.vehicle_no ? escapeHtml(o.vehicle_no) : '—'}</b></div>
+      <div class="g-meta" style="white-space:pre-wrap;color:#fff;margin:0 0 4px;">🔧 ${o.work_desc ? escapeHtml(o.work_desc) : '<span style="color:var(--paper-dim)">No work description</span>'}</div>
+      ${edit ? `<button type="button" class="garage-btn g-vedit" data-id="${escapeHtml(o.id)}">Edit vehicle info</button>` : ''}
+    </div>`;
+  }
+
+  function bindVehicleEdit(root){
+    root.querySelectorAll('.g-vedit').forEach(btn => btn.addEventListener('click', () => {
+      const o = garageOrders.find(x => x.id === btn.dataset.id); if(!o) return;
+      const box = btn.closest('.g-vinfo');
+      box.innerHTML = `<div class="garage-edit-form" style="flex-direction:column;align-items:stretch;">
+        <div><label>Vehicle number</label><input class="gv-no" maxlength="40" value="${escapeHtml(o.vehicle_no || '')}" style="width:100%;"></div>
+        <div><label>Work to be done</label><textarea class="gv-work" maxlength="1000" rows="3" style="width:100%;background:var(--bg);color:var(--paper);border:1px solid var(--line);padding:6px 8px;font-family:var(--font-mono);font-size:12px;">${escapeHtml(o.work_desc || '')}</textarea></div>
+        <div><button type="button" class="garage-btn primary gv-save">Save</button> <button type="button" class="garage-btn gv-cancel">Cancel</button></div></div>`;
+      box.querySelector('.gv-cancel').addEventListener('click', () => refreshGarage(true));
+      box.querySelector('.gv-save').addEventListener('click', async () => {
+        try{
+          await api('/api/orders/' + encodeURIComponent(o.id) + '/vehicle-info', { method: 'PATCH', body: JSON.stringify({ vehicleNo: box.querySelector('.gv-no').value, workDesc: box.querySelector('.gv-work').value }) });
+          await refreshGarage(true);
+        } catch(e){ alert(e.message); }
+      });
+    }));
+  }
+
+  function bindMoveSelects(root){
+    bindVehicleEdit(root);
+    root.querySelectorAll('.g-move-sel').forEach(sel => sel.addEventListener('change', async () => {
+      sel.disabled = true;
+      try{
+        await api('/api/orders/' + encodeURIComponent(sel.dataset.id) + '/garage-spot', { method: 'PATCH', body: JSON.stringify({ spot: sel.value }) });
+        await refreshGarage(true);
+      } catch(e){ alert(e.message); sel.disabled = false; }
+    }));
+  }
+
+  function renderGarageDetail(){
+    const box = $('garage-detail');
+    if(!garageSelected){
+      box.innerHTML = '<div class="garage-hint">Tap a spot on the map to see the vehicle and the work being done on it.</div>';
+      return;
+    }
+    const sp = garageSpots.find(x => x.id === garageSelected);
+    if(!sp){ garageSelected = null; renderGarageDetail(); return; }
+    const t = ticketsAt(sp.id);
+    box.innerHTML = `<h3>${escapeHtml(sp.label)} <span class="g-badge">${sp.zone}</span></h3>` +
+      (t.length ? t.map(ticketHtml).join('') : '<div class="garage-hint">Nothing parked here (no open tickets).</div>');
+    bindMoveSelects(box);
+  }
+
+  function renderUnplaced(){
+    const box = $('garage-unplaced');
+    const t = garageOrders.filter(o => !o.garage_spot || !garageSpots.some(sp => sp.id === o.garage_spot));
+    if(!t.length){ box.style.display = 'none'; return; }
+    box.style.display = '';
+    box.innerHTML = `<h3>No spot assigned (${t.length})</h3>` + t.map(ticketHtml).join('');
+    bindMoveSelects(box);
+  }
+
+  // ----- admin: edit the layout -----
+  function attachDragHandlers(svg){
+    const toSvg = (ev) => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    };
+    svg.querySelectorAll('.spot').forEach(g => {
+      g.addEventListener('pointerdown', (ev) => {
+        const sp = garageDraft.find(x => x.id === g.dataset.id);
+        if(!sp) return;
+        ev.preventDefault();
+        garageSelected = sp.id;
+        const start = toSvg(ev); const ox = sp.x, oy = sp.y;
+        let moved = false;
+        const move = (e) => {
+          const p = toSvg(e);
+          if(Math.abs(p.x - start.x) + Math.abs(p.y - start.y) > 3) moved = true;
+          sp.x = Math.max(0, Math.min(1000 - sp.w, Math.round((ox + p.x - start.x) / 10) * 10));
+          sp.y = Math.max(0, Math.min(480 - sp.h, Math.round((oy + p.y - start.y) / 10) * 10));
+          const body = g.querySelector('rect.body'); body.setAttribute('x', sp.x); body.setAttribute('y', sp.y);
+          g.querySelectorAll('text').forEach((tx, i) => { tx.setAttribute('x', sp.x + 8); if(i === 0) tx.setAttribute('y', sp.y + 18); });
+        };
+        const up = () => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          renderGarage();
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      });
+    });
+  }
+
+  function renderEditPanel(){
+    const box = $('garage-edit-panel');
+    const sp = garageDraft.find(x => x.id === garageSelected);
+    if(!sp){
+      box.innerHTML = '<div class="garage-hint">Drag spots to place them. Tap a spot to rename or resize it. Use the Zone dropdown to mark a spot Indoor or Outdoor.</div>';
+      return;
+    }
+    box.innerHTML = `
+      <div class="garage-edit-form">
+        <div><label>Name</label><input id="ge-label" value="${escapeHtml(sp.label)}" maxlength="24"></div>
+        <div><label>Zone</label><select id="ge-zone"><option value="indoor"${sp.zone !== 'outdoor' ? ' selected' : ''}>Indoor</option><option value="outdoor"${sp.zone === 'outdoor' ? ' selected' : ''}>Outdoor</option></select></div>
+        <div><label>Width</label><input id="ge-w" type="number" min="40" max="400" step="10" value="${sp.w}" style="width:80px;"></div>
+        <div><label>Height</label><input id="ge-h" type="number" min="40" max="400" step="10" value="${sp.h}" style="width:80px;"></div>
+        <button type="button" class="garage-btn danger" id="ge-del">Delete spot</button>
+      </div>
+      <div class="garage-hint">ID: ${escapeHtml(sp.id)}. Deleting a spot unassigns any tickets parked there.</div>`;
+    $('ge-label').addEventListener('input', (e) => { sp.label = e.target.value.trim() || sp.id; });
+    $('ge-label').addEventListener('change', renderGarage);
+    $('ge-zone').addEventListener('change', (e) => { sp.zone = e.target.value; renderGarage(); });
+    $('ge-w').addEventListener('change', (e) => { sp.w = Math.max(40, Math.min(400, parseInt(e.target.value, 10) || sp.w)); sp.x = Math.min(sp.x, 1000 - sp.w); renderGarage(); });
+    $('ge-h').addEventListener('change', (e) => { sp.h = Math.max(40, Math.min(400, parseInt(e.target.value, 10) || sp.h)); sp.y = Math.min(sp.y, 480 - sp.h); renderGarage(); });
+    $('ge-del').addEventListener('click', () => {
+      garageDraft = garageDraft.filter(x => x.id !== sp.id); garageSelected = null; renderGarage();
+    });
+  }
+
+  function addDraftSpot(zone){
+    let n = 1; const ids = new Set(garageDraft.map(x => x.id));
+    while(ids.has('S' + n)) n++;
+    const sp = { id: 'S' + n, label: (zone === 'outdoor' ? 'Lot ' : 'Bay ') + n, zone, x: 40, y: 350, w: 110, h: 110 };
+    garageDraft.push(sp); garageSelected = sp.id; renderGarage();
+  }
+
+  $('g-loc-switch').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if(garageEditing || b.dataset.gloc === garageLocation) return;
+    garageLocation = b.dataset.gloc; garageSelected = null; garageSpots = layoutCache[garageLocation] || [];
+    refreshGarage(true);
+  }));
+  $('g-edit-btn').addEventListener('click', () => {
+    garageDraft = garageSpots.map(sp => ({ ...sp })); garageEditing = true; garageSelected = null; renderGarage();
+  });
+  $('g-add-in').addEventListener('click', () => addDraftSpot('indoor'));
+  $('g-add-out').addEventListener('click', () => addDraftSpot('outdoor'));
+  $('g-cancel').addEventListener('click', () => { garageEditing = false; garageDraft = null; garageSelected = null; refreshGarage(true); });
+  $('g-save').addEventListener('click', async () => {
+    try{
+      const res = await api('/api/garage', { method: 'PUT', body: JSON.stringify({ spots: garageDraft, location: garageLocation }) });
+      garageSpots = res.spots; garageEditing = false; garageDraft = null; garageSelected = null;
+      await refreshGarage(true);
+    } catch(e){ alert(e.message); }
+  });
+
   // ---------- admin: history ----------
   const ACTION_LABEL = {
-    created: 'Created', claimed: 'Claimed', waiting: 'Waiting for parts', resumed: 'Resumed',
+    created: 'Created', spot: 'Vehicle spot changed', vehicle_info: 'Vehicle info edited', claimed: 'Claimed', waiting: 'Waiting for parts', resumed: 'Resumed',
     ready: 'Marked ready', reopened: 'Sent back to progress', issued: 'Issued',
     cancelled: 'Withdrawn', item_removed: 'Part removed', item_added: 'Part added',
     returned_to_progress: 'Returned to In Progress', item_marked: 'Part marked', note_updated: 'Note updated',
@@ -1909,7 +2351,7 @@
       document.body.classList.add('screen-mode');
       const right = $('topbar-right');
       right.innerHTML = '<div class="user-chip"><span class="role-badge screen">Live Display' + (SCREEN_LOCATION ? ' · ' + SCREEN_LOCATION : ' · Read Only') + '</span></div>';
-      ['login','order','display','admin','history','mytickets','estimates','trackown'].forEach(v => $('view-' + v).classList.toggle('active', v === 'display'));
+      ['login','order','display','garage','admin','history','mytickets','estimates','trackown'].forEach(v => $('view-' + v).classList.toggle('active', v === 'display'));
       setupLocationSwitch();
       buildBoardSkeleton();
       await refreshOrders();
