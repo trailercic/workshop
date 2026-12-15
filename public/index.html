@@ -250,6 +250,7 @@
   .spot.st-yellow rect.body{ fill:#6b5400; stroke:#ffd23c; }
   .spot.st-red rect.body{ fill:#7a2a08; stroke:#ff5a1f; }
   .spot.st-green rect.body{ fill:#2a5a2a; stroke:#3bd33b; }
+  .spot.st-parked rect.body{ fill:#2a3238; stroke:#6a93b0; stroke-dasharray:6 4; }
   .spot.st-grey rect.body{ fill:#3a3a3a; stroke:#888; }
   .spot .urgent-mark{ fill:#ff3b1f; }
   .garage-detail{ margin-top:14px; background: var(--panel); border:1px solid var(--line); padding:16px 18px; }
@@ -407,12 +408,12 @@
         </div>
 
         <div class="field">
-          <label for="f-spot">Garage Spot (where is the vehicle?) *</label>
-          <select id="f-spot" class="spot-select"><option value="">— choose spot —</option></select>
+          <label for="f-spot">Garage Spot (where is the vehicle?)</label>
+          <select id="f-spot" class="spot-select"><option value="">— no spot —</option></select>
         </div>
 
         <div class="field">
-          <label for="f-vehicle">Vehicle Number</label>
+          <label for="f-vehicle">Vehicle Number (required if you choose a spot)</label>
           <input id="f-vehicle" type="text" maxlength="40" placeholder="e.g. Unit 214" autocomplete="off">
         </div>
 
@@ -577,6 +578,7 @@
         <span><i style="background:#8a6c00"></i>Waiting for parts</span>
         <span><i style="background:#c1440e"></i>Part missing</span>
         <span><i style="background:#2a6a2a"></i>Ready</span>
+        <span><i style="background:#2a3238;border:1px dashed #6a93b0"></i>Parked, no open orders</span>
         <span><i style="background:#262820;border:1px solid #5a5d4d"></i>Empty</span>
       </div>
       <div class="garage-svg-box"><svg class="garage-svg" id="garage-svg" viewBox="0 0 1000 480"></svg></div>
@@ -905,8 +907,8 @@
     const errEl = $('order-error');
     errEl.classList.remove('show');
 
-    if(!$('f-spot').value){
-      errEl.textContent = 'Choose the garage spot where the vehicle is.';
+    if($('f-spot').value && !$('f-vehicle').value.trim()){
+      errEl.textContent = 'Enter the vehicle number when you choose a garage spot.';
       errEl.classList.add('show');
       return;
     }
@@ -1719,6 +1721,8 @@
   let garageSpots = [];
   let garageLocation = 'SOHO'; // which garage the map view is showing
   const layoutCache = { SOHO: [], MEPA: [] };
+  const occCache = { SOHO: {}, MEPA: {} }; // spot id -> vehicle number (or true when hidden)
+  const toOccMap = (arr) => { const m = {}; (arr || []).forEach(o => { m[o.spot] = o.vehicle_no || true; }); return m; };
   let garageOrders = [];
   let garageSelected = null;
   let garageEditing = false;
@@ -1736,25 +1740,22 @@
       if(loc){
         const [a, b] = await Promise.all([api('/api/garage?location=SOHO'), api('/api/garage?location=MEPA')]);
         layoutCache.SOHO = a.spots || []; layoutCache.MEPA = b.spots || [];
+        occCache.SOHO = toOccMap(a.occupancy); occCache.MEPA = toOccMap(b.occupancy);
         garageSpots = layoutCache[garageLocation];
       } else {
         const r0 = await api('/api/garage');
         garageLocation = r0.location; layoutCache[r0.location] = r0.spots || []; garageSpots = layoutCache[r0.location];
+        occCache[r0.location] = toOccMap(r0.occupancy);
       }
     } catch(e){ /* keep old */ }
   }
 
   async function loadSpotOptions(){
     await loadGarageLayout();
-    let occ = {};
-    try{
-      (await api('/api/orders')).forEach(o => {
-        if(o.garage_spot && o.location === ((currentUser.role === 'narucilac' ? garageLocation : 'SOHO'))) occ[o.garage_spot] = o.vehicle_no || true;
-      });
-    } catch(e){ /* optional hint only */ }
+    const occ = occCache[currentUser.role === 'narucilac' ? garageLocation : 'SOHO'] || {};
     const sel = $('f-spot');
     const cur = sel.value;
-    sel.innerHTML = '<option value="">— choose spot —</option>';
+    sel.innerHTML = '<option value="">— no spot —</option>';
     ['indoor','outdoor'].forEach(zone => {
       const list = (currentUser.role === 'narucilac' ? garageSpots : layoutCache.SOHO).filter(sp => sp.zone === zone).sort((a,b) => a.label.localeCompare(b.label, undefined, {numeric:true}));
       if(!list.length) return;
@@ -1772,6 +1773,7 @@
       const isReq = currentUser.role === 'narucilac';
       const [layout, ords] = await Promise.all([api('/api/garage' + (isReq ? '' : '?location=' + garageLocation)), api('/api/orders')]);
       if(isReq) garageLocation = layout.location;
+      occCache[garageLocation] = toOccMap(layout.occupancy);
       if(!garageEditing){ garageSpots = layout.spots || []; layoutCache[garageLocation] = garageSpots; }
       garageOrders = ords.filter(o => o.location === garageLocation);
       renderGarage();
@@ -1782,8 +1784,10 @@
 
   function ticketsAt(spotId){ return garageOrders.filter(o => o.garage_spot === spotId); }
 
-  function spotState(tickets){
-    if(!tickets.length) return 'none';
+  function spotOcc(spotId){ return (occCache[garageLocation] || {})[spotId]; }
+
+  function spotState(tickets, occupied){
+    if(!tickets.length) return occupied ? 'parked' : 'none';
     let anyRed = false, anyWait = false, anyWork = false, anyNew = false, anyEst = false, anyReady = false;
     tickets.forEach(o => {
       const st = getBoardStage(o);
@@ -1841,20 +1845,25 @@
 
     spots.forEach(sp => {
       const tickets = garageEditing ? [] : ticketsAt(sp.id);
-      const g = svgEl('g', { class: 'spot st-' + spotState(tickets) + (garageSelected === sp.id ? ' selected' : ''), 'data-id': sp.id });
+      const g = svgEl('g', { class: 'spot st-' + spotState(tickets, !garageEditing && !!spotOcc(sp.id)) + (garageSelected === sp.id ? ' selected' : ''), 'data-id': sp.id });
       g.appendChild(svgEl('rect', { class: 'body', x: sp.x, y: sp.y, width: sp.w, height: sp.h, rx: 6 }));
       g.appendChild(svgEl('text', { class: 'sp-label', x: sp.x + 8, y: sp.y + 18 }, fit(sp.label, Math.max(6, Math.floor(sp.w / 8)))));
-      if(tickets.length){
+      const occV = garageEditing ? null : spotOcc(sp.id);
+      if(tickets.length || occV){
         const maxChars = Math.max(6, Math.floor(sp.w / 9.5));
-        tickets.slice(0, 3).forEach((o, i) => {
-          const so = o.vehicle_no || o.service_order || ('#' + o.id.slice(-6));
-          g.appendChild(svgEl('text', { class: 'sp-so', x: sp.x + 8, y: sp.y + 44 + i * 24 }, fit(so, maxChars)));
-        });
-        if(tickets.length > 3) g.appendChild(svgEl('text', { class: 'sp-sub', x: sp.x + 8, y: sp.y + 44 + 3 * 24 }, '+' + (tickets.length - 3) + ' more'));
-        let done = 0, total = 0;
-        tickets.forEach(o => { const p = itemProgress(o); done += p.done; total += p.total; });
-        g.appendChild(svgEl('text', { class: 'sp-sub', x: sp.x + 8, y: sp.y + sp.h - 10 }, done + '/' + total + ' parts'));
-        if(tickets.some(o => o.priority === 'hitno')) g.appendChild(svgEl('circle', { class: 'urgent-mark', cx: sp.x + sp.w - 14, cy: sp.y + 14, r: 7 }));
+        const first = tickets[0];
+        const line1 = (occV && occV !== true) ? occV : (first ? (first.service_order || ('#' + first.id.slice(-6))) : 'Occupied');
+        g.appendChild(svgEl('text', { class: 'sp-so', x: sp.x + 8, y: sp.y + 42 }, fit(line1, maxChars)));
+        if(tickets.length){
+          const line2 = tickets.length > 1 ? (tickets.length + ' tickets') : (occV && occV !== true ? (first.service_order || '') : '');
+          if(line2) g.appendChild(svgEl('text', { class: 'sp-sub', x: sp.x + 8, y: sp.y + 58 }, fit(line2, Math.floor(sp.w / 7.5))));
+          let done = 0, total = 0;
+          tickets.forEach(o => { const p = itemProgress(o); done += p.done; total += p.total; });
+          g.appendChild(svgEl('text', { class: 'sp-sub', x: sp.x + 8, y: sp.y + sp.h - 8 }, done + '/' + total + ' parts'));
+          if(tickets.some(o => o.priority === 'hitno')) g.appendChild(svgEl('circle', { class: 'urgent-mark', cx: sp.x + sp.w - 14, cy: sp.y + 14, r: 7 }));
+        } else {
+          g.appendChild(svgEl('text', { class: 'sp-sub', x: sp.x + 8, y: sp.y + sp.h - 8 }, 'no open orders'));
+        }
       }
       svg.appendChild(g);
     });
@@ -1875,12 +1884,17 @@
   }
 
   function spotOptionsHtml(selected){
+    const hasSpot = !!selected;
     const opt = (sp) => {
-      const n = ticketsAt(sp.id).length;
-      return `<option value="${escapeHtml(sp.id)}"${sp.id === selected ? ' selected' : ''}>${escapeHtml(sp.label)}${n ? ' (' + n + ' ticket' + (n > 1 ? 's' : '') + ')' : ''}</option>`;
+      const occ = spotOcc(sp.id);
+      const occupied = !!occ && sp.id !== selected;
+      const note = occupied ? ' — occupied' + (occ !== true ? ' (' + occ + ')' : '') : '';
+      // A parked vehicle moves only to an empty spot; a ticket without a spot may join its own vehicle.
+      const disabled = occupied && hasSpot ? ' disabled' : '';
+      return `<option value="${escapeHtml(sp.id)}"${sp.id === selected ? ' selected' : ''}${disabled}>${escapeHtml(sp.label)}${note}</option>`;
     };
     const sorted = (z) => garageSpots.filter(sp => sp.zone === z).sort((a,b) => a.label.localeCompare(b.label, undefined, {numeric:true}));
-    return `<option value="">— no spot —</option><optgroup label="Indoor">${sorted('indoor').map(opt).join('')}</optgroup><optgroup label="Outdoor">${sorted('outdoor').map(opt).join('')}</optgroup>`;
+    return `${hasSpot ? '' : '<option value="">— choose spot —</option>'}<optgroup label="Indoor">${sorted('indoor').map(opt).join('')}</optgroup><optgroup label="Outdoor">${sorted('outdoor').map(opt).join('')}</optgroup>`;
   }
 
   const STAGE_LABEL = { estimates: 'Estimate', novo: 'New', u_obradi: 'In progress', ceka_delove: 'Waiting for parts', spremno: 'Ready' };
@@ -1903,7 +1917,7 @@
         ${o.note ? `<div class="g-meta" style="font-style:italic;">“${escapeHtml(o.note)}”</div>` : ''}
         ${canSeeVehicleInfo() ? vehicleInfoHtml(o) : ''}
         ${items}
-        ${(currentUser.role === 'admin' || o.requester === currentUser.username) ? `<div class="g-move"><span class="g-meta" style="margin:0;">Move to:</span><select class="g-move-sel" data-id="${escapeHtml(o.id)}">${spotOptionsHtml(o.garage_spot)}</select></div>` : ''}
+        ${(currentUser.role === 'admin' || o.requester === currentUser.username) ? `<div class="g-move"><span class="g-meta" style="margin:0;">${o.garage_spot ? 'Move vehicle to:' : 'Park at:'}</span><select class="g-move-sel" data-id="${escapeHtml(o.id)}">${spotOptionsHtml(o.garage_spot)}</select></div>` : ''}
       </div>`;
   }
 
@@ -1957,9 +1971,21 @@
     const sp = garageSpots.find(x => x.id === garageSelected);
     if(!sp){ garageSelected = null; renderGarageDetail(); return; }
     const t = ticketsAt(sp.id);
-    box.innerHTML = `<h3>${escapeHtml(sp.label)} <span class="g-badge">${sp.zone}</span></h3>` +
-      (t.length ? t.map(ticketHtml).join('') : '<div class="garage-hint">Nothing parked here (no open tickets).</div>');
+    const occ = spotOcc(sp.id);
+    const canLeave = !!occ && currentUser && (currentUser.role === 'admin' || currentUser.role === 'narucilac');
+    box.innerHTML = `<h3>${escapeHtml(sp.label)} <span class="g-badge">${sp.zone}</span>${occ && occ !== true ? ' <span class="g-badge" style="background:#2f4a5e;">🚛 ' + escapeHtml(occ) + '</span>' : ''}</h3>` +
+      (canLeave ? '<div style="margin-bottom:10px;"><button type="button" class="garage-btn danger" id="g-left-btn">Vehicle left — free this spot</button></div>' : '') +
+      (t.length ? t.map(ticketHtml).join('') : (occ ? '<div class="garage-hint">A vehicle is parked here, but it has no open orders.</div>' : '<div class="garage-hint">This spot is empty.</div>'));
     bindMoveSelects(box);
+    const left = $('g-left-btn');
+    if(left) left.addEventListener('click', async () => {
+      if(!confirm('Has the vehicle left? The spot will be freed' + (t.length ? ' and its ' + t.length + ' open order(s) will lose their spot.' : '.'))) return;
+      left.disabled = true;
+      try{
+        await api('/api/garage/vehicle-left', { method: 'POST', body: JSON.stringify({ spot: sp.id, location: garageLocation }) });
+        await refreshGarage(true);
+      } catch(e){ alert(e.message); left.disabled = false; }
+    });
   }
 
   function renderUnplaced(){
@@ -2058,7 +2084,7 @@
 
   // ---------- admin: history ----------
   const ACTION_LABEL = {
-    created: 'Created', spot: 'Vehicle spot changed', vehicle_info: 'Vehicle info edited', claimed: 'Claimed', waiting: 'Waiting for parts', resumed: 'Resumed',
+    created: 'Created', spot: 'Vehicle spot changed', vehicle_info: 'Vehicle info edited', vehicle_left: 'Vehicle left (spot freed)', claimed: 'Claimed', waiting: 'Waiting for parts', resumed: 'Resumed',
     ready: 'Marked ready', reopened: 'Sent back to progress', issued: 'Issued',
     cancelled: 'Withdrawn', item_removed: 'Part removed', item_added: 'Part added',
     returned_to_progress: 'Returned to In Progress', item_marked: 'Part marked', note_updated: 'Note updated',
