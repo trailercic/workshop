@@ -407,21 +407,6 @@
           <input id="f-service-order" type="text" placeholder="e.g. SO-4471" autocomplete="off">
         </div>
 
-        <div class="field garage-field">
-          <label for="f-spot">Garage Spot (where is the vehicle?)</label>
-          <select id="f-spot" class="spot-select"><option value="">— no spot —</option></select>
-        </div>
-
-        <div class="field garage-field">
-          <label for="f-vehicle">Vehicle Number (required if you choose a spot)</label>
-          <input id="f-vehicle" type="text" maxlength="40" placeholder="e.g. Unit 214" autocomplete="off">
-        </div>
-
-        <div class="field garage-field">
-          <label for="f-work">Work to be done (seen by requesters only)</label>
-          <textarea id="f-work" maxlength="1000" placeholder="e.g. Brake service, replace air filter, check leaking hose..."></textarea>
-        </div>
-
         <div class="field">
           <label>Parts Needed <span class="items-count" id="items-count">1</span></label>
           <div id="items-list"></div>
@@ -443,6 +428,21 @@
 
         <div class="field checkbox-field">
           <label class="checkbox-label"><input type="checkbox" id="f-estimate"> Estimate (needs approval before it reaches the warehouse)</label>
+        </div>
+
+        <div class="field garage-field">
+          <label for="f-spot">Garage Spot (where is the vehicle?)</label>
+          <select id="f-spot" class="spot-select"><option value="">— no spot —</option></select>
+        </div>
+
+        <div class="field garage-field">
+          <label for="f-vehicle">Vehicle Number (required if you choose a spot)</label>
+          <input id="f-vehicle" type="text" maxlength="40" placeholder="e.g. Unit 214" autocomplete="off">
+        </div>
+
+        <div class="field garage-field">
+          <label for="f-work">Work to be done (seen by requesters only)</label>
+          <textarea id="f-work" maxlength="1000" placeholder="e.g. Brake service, replace air filter, check leaking hose..."></textarea>
         </div>
 
         <button class="submit-btn" id="submit-btn">Submit Order</button>
