@@ -440,8 +440,11 @@ app.patch('/api/orders/:id/garage-spot', requireAuth, requireRole('narucilac', '
   const { rows } = await pool.query('SELECT id, garage_spot, requester, location, vehicle_no FROM orders WHERE id = $1', [req.params.id]);
   if (!rows.length) return res.status(404).json({ error: 'Order not found.' });
   const ord = rows[0];
-  if (req.user.role !== 'admin' && ord.requester !== req.user.username) {
-    return res.status(403).json({ error: 'You can only change the spot on your own orders.' });
+  // Any requester with the Garage Map permission may move a vehicle (same garage only).
+  if (req.user.role !== 'admin') {
+    if (!(await garageAllowed(req))) return res.status(403).json({ error: 'You do not have permission for the Garage Map.' });
+    const u = await pool.query('SELECT location FROM users WHERE username = $1', [req.user.username]);
+    if (!u.rows[0] || u.rows[0].location !== ord.location) return res.status(403).json({ error: 'This vehicle is in a different garage.' });
   }
   const spot = String((req.body && req.body.spot) || '').trim();
   if (!spot) return res.status(400).json({ error: 'Choose a spot.' });
