@@ -407,17 +407,17 @@
           <input id="f-service-order" type="text" placeholder="e.g. SO-4471" autocomplete="off">
         </div>
 
-        <div class="field">
+        <div class="field garage-field">
           <label for="f-spot">Garage Spot (where is the vehicle?)</label>
           <select id="f-spot" class="spot-select"><option value="">— no spot —</option></select>
         </div>
 
-        <div class="field">
+        <div class="field garage-field">
           <label for="f-vehicle">Vehicle Number (required if you choose a spot)</label>
           <input id="f-vehicle" type="text" maxlength="40" placeholder="e.g. Unit 214" autocomplete="off">
         </div>
 
-        <div class="field">
+        <div class="field garage-field">
           <label for="f-work">Work to be done (seen by requesters only)</label>
           <textarea id="f-work" maxlength="1000" placeholder="e.g. Brake service, replace air filter, check leaking hose..."></textarea>
         </div>
@@ -748,7 +748,10 @@
       refreshMyOrderStatus();
     } else if(view === 'order'){
       setNextNum();
-      loadSpotOptions();
+      // Requesters without the Garage Map permission don't see the garage fields at all.
+      const showGarage = !(currentUser.role === 'narucilac' && !currentUser.canViewGarage);
+      document.querySelectorAll('#view-order .garage-field').forEach(el => { el.style.display = showGarage ? '' : 'none'; });
+      if(showGarage) loadSpotOptions();
       if($('items-list').children.length === 0) resetItemRows();
     }
   }
