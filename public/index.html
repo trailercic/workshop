@@ -485,7 +485,7 @@
         <h2>Users</h2>
         <div class="admin-note hidden" id="default-admin-note">The "admin" account is still using the default password. We recommend changing it right away.</div>
         <table class="users">
-          <thead><tr><th>Username</th><th>Role</th><th>Location</th><th>Manage Tickets</th><th>Track Orders</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Username</th><th>Role</th><th>Location</th><th>Manage Tickets</th><th>Track Orders</th><th>Garage Map</th><th>Actions</th></tr></thead>
           <tbody id="users-tbody"></tbody>
         </table>
       </div>
@@ -520,6 +520,9 @@
         </div>
         <div class="field checkbox-field" id="track-field">
           <label class="checkbox-label"><input type="checkbox" id="a-can-track"> Can track own orders (view only, no editing)</label>
+        </div>
+        <div class="field checkbox-field" id="garage-field">
+          <label class="checkbox-label"><input type="checkbox" id="a-can-garage"> Can see the Garage Map (vehicle numbers and work to be done)</label>
         </div>
         <button class="submit-btn" id="add-user-btn">Add User</button>
         <div class="login-error" id="admin-error"></div>
@@ -614,7 +617,7 @@
   let pollTimer = null;
 
   const ROLE_LABEL = { narucilac: 'Requester', magacioner: 'Warehouse', admin: 'Admin', estimator: 'Estimator' };
-  const ROLE_VIEWS = { narucilac: ['order','garage'], magacioner: ['display','garage'], estimator: ['estimates'], admin: ['order','display','garage','admin','history','estimates'] };
+  const ROLE_VIEWS = { narucilac: ['order'], magacioner: ['display','garage'], estimator: ['estimates'], admin: ['order','display','garage','admin','history','estimates'] };
   const VIEW_LABEL = { order: 'Order Parts', display: 'Display', garage: 'Garage Map', admin: 'Users', history: 'History', mytickets: 'Manage Tickets', estimates: 'Estimates', trackown: 'Track Orders' };
 
   function getUserViews(){
@@ -622,6 +625,7 @@
     const extra = [];
     if(currentUser.role === 'narucilac' && currentUser.canManageOwnTickets) extra.push('mytickets');
     if(currentUser.role === 'narucilac' && currentUser.canTrackOwnOrders) extra.push('trackown');
+    if(currentUser.role === 'narucilac' && currentUser.canViewGarage) extra.push('garage');
     return [...base, ...extra];
   }
 
@@ -2199,6 +2203,9 @@
         <td>${u.role === 'narucilac'
           ? `<div class="manage-toggle"><input type="checkbox" data-action="track-toggle" ${u.canTrackOwnOrders ? 'checked' : ''}></div>`
           : '<span style="color:var(--paper-dim);opacity:0.5;">—</span>'}</td>
+        <td>${u.role === 'narucilac'
+          ? `<div class="manage-toggle"><input type="checkbox" data-action="garage-toggle" ${u.canViewGarage ? 'checked' : ''}></div>`
+          : '<span style="color:var(--paper-dim);opacity:0.5;">—</span>'}</td>
         <td>
           <div class="row-actions">
             <button data-action="pw">Password</button>
@@ -2256,6 +2263,21 @@
         });
       }
 
+      const garageToggle = tr.querySelector('[data-action="garage-toggle"]');
+      if(garageToggle){
+        garageToggle.addEventListener('change', async () => {
+          try{
+            await api('/api/users/' + encodeURIComponent(u.username) + '/permissions', {
+              method: 'PATCH',
+              body: JSON.stringify({ canViewGarage: garageToggle.checked }),
+            });
+          } catch(e){
+            alert(e.message);
+            garageToggle.checked = !garageToggle.checked;
+          }
+        });
+      }
+
       tr.querySelector('[data-action="pw"]').addEventListener('click', () => {
         tr.querySelector('.pw-inline').classList.toggle('hidden');
       });
@@ -2295,6 +2317,7 @@
     $('location-field').style.display = isRequester ? '' : 'none';
     $('manage-field').style.display = isRequester ? '' : 'none';
     $('track-field').style.display = isRequester ? '' : 'none';
+    $('garage-field').style.display = isRequester ? '' : 'none';
   }
   $('a-role').addEventListener('change', updateLocationFieldVisibility);
   updateLocationFieldVisibility();
@@ -2306,12 +2329,13 @@
     const location = role === 'narucilac' ? $('a-location').value : null;
     const canManageOwnTickets = role === 'narucilac' ? $('a-can-manage').checked : false;
     const canTrackOwnOrders = role === 'narucilac' ? $('a-can-track').checked : false;
+    const canViewGarage = role === 'narucilac' ? $('a-can-garage').checked : false;
     const errEl = $('admin-error');
     errEl.classList.remove('show');
 
     try{
-      await api('/api/users', { method: 'POST', body: JSON.stringify({ username, password, role, location, canManageOwnTickets, canTrackOwnOrders }) });
-      $('a-username').value = ''; $('a-password').value = ''; $('a-can-manage').checked = false; $('a-can-track').checked = false;
+      await api('/api/users', { method: 'POST', body: JSON.stringify({ username, password, role, location, canManageOwnTickets, canTrackOwnOrders, canViewGarage }) });
+      $('a-username').value = ''; $('a-password').value = ''; $('a-can-manage').checked = false; $('a-can-track').checked = false; $('a-can-garage').checked = false;
       refreshUsers();
     } catch(e){
       errEl.textContent = e.message;
