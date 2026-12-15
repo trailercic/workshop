@@ -568,6 +568,7 @@
         <span id="g-edit-tools" style="display:none; gap:8px; flex-wrap:wrap;">
           <button type="button" class="garage-btn" id="g-add-in">+ Indoor spot</button>
           <button type="button" class="garage-btn" id="g-add-out">+ Outdoor spot</button>
+          <button type="button" class="garage-btn" id="g-align" title="Straighten rows: same top, size and even spacing">Align rows</button>
           <button type="button" class="garage-btn primary" id="g-save">Save map</button>
           <button type="button" class="garage-btn" id="g-cancel">Cancel</button>
         </span>
@@ -2074,6 +2075,35 @@
   $('g-edit-btn').addEventListener('click', () => {
     garageDraft = garageSpots.map(sp => ({ ...sp })); garageEditing = true; garageSelected = null; renderGarage();
   });
+  // Straightens the draft: spots at about the same height become one row with the
+  // same top edge and size, and are spaced evenly between the first and last spot.
+  function alignRows(){
+    const med = (arr) => { const a = [...arr].sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
+    const sorted = [...garageDraft].sort((a, b) => a.y - b.y);
+    const rows = [];
+    sorted.forEach(sp => {
+      const last = rows[rows.length - 1];
+      if(last && Math.abs(sp.y - last[0].y) <= 45) last.push(sp); else rows.push([sp]);
+    });
+    rows.forEach(row => {
+      const y = Math.round(med(row.map(a => a.y)) / 5) * 5;
+      const h = med(row.map(a => a.h)), w = med(row.map(a => a.w));
+      row.sort((a, b) => a.x - b.x);
+      row.forEach(sp => { sp.y = Math.max(0, Math.min(480 - h, y)); sp.h = h; sp.w = w; });
+    });
+    // Rows with the same number of spots share the same left/right edges, so columns line up.
+    const maxN = Math.max(...rows.map(r => r.length));
+    const full = rows.filter(r => r.length === maxN);
+    const gFirst = med(full.map(r => r[0].x)), gLast = med(full.map(r => r[r.length - 1].x));
+    rows.forEach(row => {
+      if(row.length < 2) return;
+      const first = row.length === maxN ? gFirst : row[0].x;
+      const last = row.length === maxN ? gLast : row[row.length - 1].x;
+      row.forEach((sp, i) => { sp.x = Math.round(first + (last - first) * i / (row.length - 1)); });
+    });
+    renderGarage();
+  }
+  $('g-align').addEventListener('click', alignRows);
   $('g-add-in').addEventListener('click', () => addDraftSpot('indoor'));
   $('g-add-out').addEventListener('click', () => addDraftSpot('outdoor'));
   $('g-cancel').addEventListener('click', () => { garageEditing = false; garageDraft = null; garageSelected = null; refreshGarage(true); });
