@@ -154,6 +154,28 @@ async function initDb() {
   // Per-requester permission: may see the Garage Map and the vehicle info on it.
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS can_view_garage BOOLEAN NOT NULL DEFAULT true;`);
 
+  // Which vehicle is parked in which spot. Independent of tickets: closing
+  // (issuing) a parts ticket does NOT free the spot — only "Vehicle left" does.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS garage_occupancy (
+      location   TEXT NOT NULL,
+      spot_id    TEXT NOT NULL,
+      vehicle_no TEXT,
+      parked_at  BIGINT NOT NULL,
+      parked_by  TEXT,
+      PRIMARY KEY (location, spot_id)
+    );
+  `);
+  // One-time-ish backfill from tickets that are already open on a spot.
+  await pool.query(`
+    INSERT INTO garage_occupancy (location, spot_id, vehicle_no, parked_at, parked_by)
+    SELECT DISTINCT ON (location, garage_spot) location, garage_spot, vehicle_no, created_at, requester
+    FROM orders
+    WHERE garage_spot IS NOT NULL AND issued_at IS NULL AND cancelled_at IS NULL
+    ORDER BY location, garage_spot, created_at ASC
+    ON CONFLICT DO NOTHING;
+  `);
+
   // Two garages: row 1 = SOHO, row 2 = MEPA. MEPA starts as a copy of SOHO's layout.
   const mepa = await pool.query('SELECT 1 FROM garage_layout WHERE id = 2');
   if (!mepa.rows.length) {

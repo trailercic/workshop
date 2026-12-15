@@ -374,22 +374,21 @@ async function getGarageSpots(loc) {
   return rows[0] && Array.isArray(rows[0].spots) ? rows[0].spots : [];
 }
 
-// A spot can hold several tickets only if they are for the same vehicle
-// (same vehicle number). A different vehicle must wait until the spot is
-// free, i.e. every open ticket there was issued or withdrawn.
+// A spot holds ONE vehicle (garage_occupancy), independent of tickets: a
+// second ticket is allowed only for the same vehicle number, and the spot is
+// freed only by "Vehicle left" — not by issuing a parts ticket.
 const normVehicle = (v) => String(v || '').toLowerCase().replace(/\s+/g, '');
-async function spotConflict(spot, location, vehicleNo, excludeId) {
-  if (!spot) return null;
-  const { rows } = await pool.query(
-    `SELECT vehicle_no FROM orders WHERE garage_spot = $1 AND location = $2 AND issued_at IS NULL AND cancelled_at IS NULL AND id <> $3`,
-    [spot, location, excludeId || '']
-  );
-  if (!rows.length) return null;
-  const mine = normVehicle(vehicleNo);
-  if (!mine) return 'This spot is occupied. Enter the vehicle number — a second ticket is only allowed for the same vehicle.';
-  const other = rows.find((x) => normVehicle(x.vehicle_no) !== mine);
-  if (other) return 'This spot is occupied by a different vehicle. Choose another spot, or wait until that vehicle leaves (its tickets are issued or withdrawn).';
-  return null;
+
+async function garageAllowed(req) {
+  if (req.user.role === 'admin') return true;
+  if (req.user.role !== 'narucilac') return false;
+  const pr = await pool.query('SELECT can_view_garage FROM users WHERE username = $1', [req.user.username]);
+  return !!(pr.rows[0] && pr.rows[0].can_view_garage);
+}
+
+async function getOccupant(loc, spot) {
+  const { rows } = await pool.query('SELECT * FROM garage_occupancy WHERE location = $1 AND spot_id = $2', [loc, spot]);
+  return rows[0] || null;
 }
 
 app.get('/api/garage', requireAuth, async (req, res) => {
@@ -399,7 +398,13 @@ app.get('/api/garage', requireAuth, async (req, res) => {
     const u = await pool.query('SELECT location FROM users WHERE username = $1', [req.user.username]);
     loc = garageLoc(u.rows[0] && u.rows[0].location);
   }
-  res.json({ location: loc, spots: await getGarageSpots(loc) });
+  const allowed = await garageAllowed(req);
+  const occ = await pool.query('SELECT spot_id, vehicle_no FROM garage_occupancy WHERE location = $1', [loc]);
+  res.json({
+    location: loc,
+    spots: await getGarageSpots(loc),
+    occupancy: occ.rows.map((o) => ({ spot: o.spot_id, vehicle_no: allowed ? o.vehicle_no : undefined })),
+  });
 });
 
 app.put('/api/garage', requireAuth, requireRole('admin'), async (req, res) => {
@@ -432,21 +437,65 @@ app.put('/api/garage', requireAuth, requireRole('admin'), async (req, res) => {
 
 // Requesters decide where the vehicle is: they set/move the spot on their own tickets (admin can too).
 app.patch('/api/orders/:id/garage-spot', requireAuth, requireRole('narucilac', 'admin'), async (req, res) => {
-  const { rows } = await pool.query('SELECT id, garage_spot, requester, location FROM orders WHERE id = $1', [req.params.id]);
+  const { rows } = await pool.query('SELECT id, garage_spot, requester, location, vehicle_no FROM orders WHERE id = $1', [req.params.id]);
   if (!rows.length) return res.status(404).json({ error: 'Order not found.' });
-  if (req.user.role !== 'admin' && rows[0].requester !== req.user.username) {
+  const ord = rows[0];
+  if (req.user.role !== 'admin' && ord.requester !== req.user.username) {
     return res.status(403).json({ error: 'You can only change the spot on your own orders.' });
   }
   const spot = String((req.body && req.body.spot) || '').trim();
-  if (spot) {
-    const spots = await getGarageSpots(rows[0].location);
-    if (!spots.some((s) => s.id === spot)) return res.status(400).json({ error: 'Unknown garage spot.' });
-    const cur = await pool.query('SELECT vehicle_no FROM orders WHERE id = $1', [req.params.id]);
-    const conflict = await spotConflict(spot, rows[0].location, cur.rows[0] && cur.rows[0].vehicle_no, req.params.id);
-    if (conflict) return res.status(409).json({ error: conflict });
+  if (!spot) return res.status(400).json({ error: 'Choose a spot.' });
+  const spots = await getGarageSpots(ord.location);
+  if (!spots.some((s) => s.id === spot)) return res.status(400).json({ error: 'Unknown garage spot.' });
+  if (spot === ord.garage_spot) return res.json({ ok: true });
+
+  const target = await getOccupant(ord.location, spot);
+  if (ord.garage_spot) {
+    // Moving the vehicle: it and all its open tickets go to the new (empty) spot.
+    if (target) return res.status(409).json({ error: 'That spot is occupied. Choose an empty spot.' });
+    const old = await getOccupant(ord.location, ord.garage_spot);
+    if (old) {
+      await pool.query('UPDATE garage_occupancy SET spot_id = $1 WHERE location = $2 AND spot_id = $3', [spot, ord.location, ord.garage_spot]);
+    } else {
+      await pool.query('INSERT INTO garage_occupancy (location, spot_id, vehicle_no, parked_at, parked_by) VALUES ($1,$2,$3,$4,$5)', [ord.location, spot, ord.vehicle_no || null, Date.now(), req.user.username]);
+    }
+    await pool.query(
+      'UPDATE orders SET garage_spot = $1 WHERE (id = $4) OR (garage_spot = $2 AND location = $3 AND issued_at IS NULL AND cancelled_at IS NULL)',
+      [spot, ord.garage_spot, ord.location, ord.id]
+    );
+  } else if (target) {
+    // A ticket without a spot joins a vehicle that is already there — same vehicle only.
+    if (!normVehicle(ord.vehicle_no) || normVehicle(ord.vehicle_no) !== normVehicle(target.vehicle_no)) {
+      return res.status(409).json({ error: 'That spot is occupied by a different vehicle.' });
+    }
+    await pool.query('UPDATE orders SET garage_spot = $1 WHERE id = $2', [spot, ord.id]);
+  } else {
+    if (!normVehicle(ord.vehicle_no)) return res.status(400).json({ error: 'Add the vehicle number first (Edit vehicle info).' });
+    await pool.query('INSERT INTO garage_occupancy (location, spot_id, vehicle_no, parked_at, parked_by) VALUES ($1,$2,$3,$4,$5)', [ord.location, spot, ord.vehicle_no, Date.now(), req.user.username]);
+    await pool.query('UPDATE orders SET garage_spot = $1 WHERE id = $2', [spot, ord.id]);
   }
-  await pool.query('UPDATE orders SET garage_spot = $1 WHERE id = $2', [spot || null, req.params.id]);
-  await logEvent(req.params.id, 'spot', req.user.username, (rows[0].garage_spot || '—') + ' → ' + (spot || '—'));
+  await logEvent(ord.id, 'spot', req.user.username, (ord.garage_spot || '—') + ' → ' + spot);
+  broadcastUpdate();
+  res.json({ ok: true });
+});
+
+// "Vehicle left": frees the spot. Open tickets of that vehicle stay open but lose their spot.
+app.post('/api/garage/vehicle-left', requireAuth, requireRole('narucilac', 'admin'), async (req, res) => {
+  if (!(await garageAllowed(req))) return res.status(403).json({ error: 'You do not have permission for the Garage Map.' });
+  let loc = garageLoc(req.body && req.body.location);
+  if (req.user.role === 'narucilac') {
+    const u = await pool.query('SELECT location FROM users WHERE username = $1', [req.user.username]);
+    loc = garageLoc(u.rows[0] && u.rows[0].location);
+  }
+  const spot = String((req.body && req.body.spot) || '').trim();
+  if (!spot) return res.status(400).json({ error: 'Missing spot.' });
+  await pool.query('DELETE FROM garage_occupancy WHERE location = $1 AND spot_id = $2', [loc, spot]);
+  const open = await pool.query(
+    'SELECT id FROM orders WHERE garage_spot = $1 AND location = $2 AND issued_at IS NULL AND cancelled_at IS NULL', [spot, loc]
+  );
+  await pool.query('UPDATE orders SET garage_spot = NULL WHERE garage_spot = $1 AND location = $2 AND issued_at IS NULL AND cancelled_at IS NULL', [spot, loc]);
+  for (const o of open.rows) await logEvent(o.id, 'vehicle_left', req.user.username, 'Spot ' + spot + ' freed');
+  console.log(`Vehicle left: ${loc} spot ${spot} by ${req.user.username}`);
   broadcastUpdate();
   res.json({ ok: true });
 });
@@ -460,9 +509,18 @@ app.patch('/api/orders/:id/vehicle-info', requireAuth, requireRole('narucilac', 
   }
   const vehicleNo = String((req.body && req.body.vehicleNo) || '').trim().slice(0, 40);
   const workDesc = String((req.body && req.body.workDesc) || '').trim().slice(0, 1000);
-  const conflict = await spotConflict(rows[0].garage_spot, rows[0].location, vehicleNo, req.params.id);
-  if (conflict) return res.status(409).json({ error: conflict });
-  await pool.query('UPDATE orders SET vehicle_no = $1, work_desc = $2 WHERE id = $3', [vehicleNo || null, workDesc || null, req.params.id]);
+  if (rows[0].garage_spot) {
+    // The vehicle number belongs to the vehicle: update the spot and all its open tickets.
+    if (!vehicleNo) return res.status(400).json({ error: 'The vehicle number cannot be empty while the vehicle is parked.' });
+    await pool.query('UPDATE garage_occupancy SET vehicle_no = $1 WHERE location = $2 AND spot_id = $3', [vehicleNo, rows[0].location, rows[0].garage_spot]);
+    await pool.query(
+      'UPDATE orders SET vehicle_no = $1 WHERE garage_spot = $2 AND location = $3 AND issued_at IS NULL AND cancelled_at IS NULL',
+      [vehicleNo, rows[0].garage_spot, rows[0].location]
+    );
+    await pool.query('UPDATE orders SET work_desc = $1 WHERE id = $2', [workDesc || null, req.params.id]);
+  } else {
+    await pool.query('UPDATE orders SET vehicle_no = $1, work_desc = $2 WHERE id = $3', [vehicleNo || null, workDesc || null, req.params.id]);
+  }
   await logEvent(req.params.id, 'vehicle_info', req.user.username);
   broadcastUpdate();
   res.json({ ok: true });
@@ -525,16 +583,37 @@ app.post('/api/orders', requireAuth, async (req, res) => {
     const spots = await getGarageSpots(location);
     if (!spots.some((s) => s.id === safeSpot)) safeSpot = '';
   }
-  if (!safeSpot) return res.status(400).json({ error: 'Choose the garage spot where the vehicle is.' });
-  const conflict = await spotConflict(safeSpot, location, vehicleNo, null);
-  if (conflict) return res.status(409).json({ error: conflict });
+  // The spot is optional. If one is chosen, a vehicle number is required.
+  const enteredVehicle = String(vehicleNo || '').trim().slice(0, 40);
+  let ticketVehicle = enteredVehicle;
+  let occ = null;
+  if (safeSpot) {
+    occ = await getOccupant(location, safeSpot);
+    if (occ) {
+      if (!normVehicle(occ.vehicle_no)) return res.status(409).json({ error: 'This spot is occupied by a vehicle without a number. Choose another spot, or mark that vehicle as "left" on the Garage Map first.' });
+      if (!enteredVehicle) return res.status(409).json({ error: 'This spot is occupied. Enter the vehicle number — a second ticket is only allowed for the same vehicle.' });
+      if (normVehicle(occ.vehicle_no) !== normVehicle(enteredVehicle)) {
+        return res.status(409).json({ error: 'This spot is occupied by a different vehicle. Choose another spot, or wait until that vehicle has left.' });
+      }
+      ticketVehicle = occ.vehicle_no;
+    } else if (!enteredVehicle) {
+      return res.status(400).json({ error: 'Enter the vehicle number when you choose a garage spot.' });
+    }
+  }
 
   await pool.query(
     `INSERT INTO orders (id, service_order, requester, note, priority, status, items, location, is_estimate, created_at, garage_spot, vehicle_no, work_desc)
      VALUES ($1,$2,$3,$4,$5,'novo',$6,$7,$8,$9,$10,$11,$12)`,
     [id, finalServiceOrder, req.user.username, (note || '').trim(), safePriority, JSON.stringify(cleanItems), location, safeIsEstimate, createdAt, safeSpot || null,
-      String(vehicleNo || '').trim().slice(0, 40) || null, String(workDesc || '').trim().slice(0, 1000) || null]
+      ticketVehicle || null, String(workDesc || '').trim().slice(0, 1000) || null]
   );
+
+  if (safeSpot && !occ) {
+    await pool.query(
+      'INSERT INTO garage_occupancy (location, spot_id, vehicle_no, parked_at, parked_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',
+      [location, safeSpot, ticketVehicle, Date.now(), req.user.username]
+    );
+  }
 
   await logEvent(id, 'created', req.user.username, (finalServiceOrder ? finalServiceOrder : '(no SO)') + (safeIsEstimate ? ' — estimate' : '') + (safeSpot ? ' — spot ' + safeSpot : ''));
 
