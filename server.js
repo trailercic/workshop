@@ -374,6 +374,24 @@ async function getGarageSpots(loc) {
   return rows[0] && Array.isArray(rows[0].spots) ? rows[0].spots : [];
 }
 
+// A spot can hold several tickets only if they are for the same vehicle
+// (same vehicle number). A different vehicle must wait until the spot is
+// free, i.e. every open ticket there was issued or withdrawn.
+const normVehicle = (v) => String(v || '').toLowerCase().replace(/\s+/g, '');
+async function spotConflict(spot, location, vehicleNo, excludeId) {
+  if (!spot) return null;
+  const { rows } = await pool.query(
+    `SELECT vehicle_no FROM orders WHERE garage_spot = $1 AND location = $2 AND issued_at IS NULL AND cancelled_at IS NULL AND id <> $3`,
+    [spot, location, excludeId || '']
+  );
+  if (!rows.length) return null;
+  const mine = normVehicle(vehicleNo);
+  if (!mine) return 'This spot is occupied. Enter the vehicle number — a second ticket is only allowed for the same vehicle.';
+  const other = rows.find((x) => normVehicle(x.vehicle_no) !== mine);
+  if (other) return 'This spot is occupied by a different vehicle. Choose another spot, or wait until that vehicle leaves (its tickets are issued or withdrawn).';
+  return null;
+}
+
 app.get('/api/garage', requireAuth, async (req, res) => {
   let loc = garageLoc(req.query.location);
   if (req.user.role === 'narucilac') {
@@ -423,6 +441,9 @@ app.patch('/api/orders/:id/garage-spot', requireAuth, requireRole('narucilac', '
   if (spot) {
     const spots = await getGarageSpots(rows[0].location);
     if (!spots.some((s) => s.id === spot)) return res.status(400).json({ error: 'Unknown garage spot.' });
+    const cur = await pool.query('SELECT vehicle_no FROM orders WHERE id = $1', [req.params.id]);
+    const conflict = await spotConflict(spot, rows[0].location, cur.rows[0] && cur.rows[0].vehicle_no, req.params.id);
+    if (conflict) return res.status(409).json({ error: conflict });
   }
   await pool.query('UPDATE orders SET garage_spot = $1 WHERE id = $2', [spot || null, req.params.id]);
   await logEvent(req.params.id, 'spot', req.user.username, (rows[0].garage_spot || '—') + ' → ' + (spot || '—'));
@@ -432,13 +453,15 @@ app.patch('/api/orders/:id/garage-spot', requireAuth, requireRole('narucilac', '
 
 // Requesters edit the vehicle number / work description on their own tickets.
 app.patch('/api/orders/:id/vehicle-info', requireAuth, requireRole('narucilac', 'admin'), async (req, res) => {
-  const { rows } = await pool.query('SELECT id, requester FROM orders WHERE id = $1', [req.params.id]);
+  const { rows } = await pool.query('SELECT id, requester, garage_spot, location FROM orders WHERE id = $1', [req.params.id]);
   if (!rows.length) return res.status(404).json({ error: 'Order not found.' });
   if (req.user.role !== 'admin' && rows[0].requester !== req.user.username) {
     return res.status(403).json({ error: 'You can only edit your own orders.' });
   }
   const vehicleNo = String((req.body && req.body.vehicleNo) || '').trim().slice(0, 40);
   const workDesc = String((req.body && req.body.workDesc) || '').trim().slice(0, 1000);
+  const conflict = await spotConflict(rows[0].garage_spot, rows[0].location, vehicleNo, req.params.id);
+  if (conflict) return res.status(409).json({ error: conflict });
   await pool.query('UPDATE orders SET vehicle_no = $1, work_desc = $2 WHERE id = $3', [vehicleNo || null, workDesc || null, req.params.id]);
   await logEvent(req.params.id, 'vehicle_info', req.user.username);
   broadcastUpdate();
@@ -503,6 +526,8 @@ app.post('/api/orders', requireAuth, async (req, res) => {
     if (!spots.some((s) => s.id === safeSpot)) safeSpot = '';
   }
   if (!safeSpot) return res.status(400).json({ error: 'Choose the garage spot where the vehicle is.' });
+  const conflict = await spotConflict(safeSpot, location, vehicleNo, null);
+  if (conflict) return res.status(409).json({ error: conflict });
 
   await pool.query(
     `INSERT INTO orders (id, service_order, requester, note, priority, status, items, location, is_estimate, created_at, garage_spot, vehicle_no, work_desc)
