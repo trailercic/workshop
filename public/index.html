@@ -1730,6 +1730,8 @@
   const occCache = { SOHO: {}, MEPA: {} }; // spot id -> vehicle number (or true when hidden)
   const workCache = { SOHO: {}, MEPA: {} }; // spot id -> work description of the parked vehicle
   const toOccMap = (arr) => { const m = {}; (arr || []).forEach(o => { m[o.spot] = o.vehicle_no || true; }); return m; };
+  const parkedCache = { SOHO: {}, MEPA: {} }; // spot id -> { by, at }
+  const toParkedMap = (arr) => { const m = {}; (arr || []).forEach(o => { m[o.spot] = { by: o.parked_by, at: o.parked_at }; }); return m; };
   const toWorkMap = (arr) => { const m = {}; (arr || []).forEach(o => { if(o.work_desc) m[o.spot] = o.work_desc; }); return m; };
   let garageOrders = [];
   let garageSelected = null;
@@ -1750,11 +1752,12 @@
         layoutCache.SOHO = a.spots || []; layoutCache.MEPA = b.spots || [];
         occCache.SOHO = toOccMap(a.occupancy); occCache.MEPA = toOccMap(b.occupancy);
         workCache.SOHO = toWorkMap(a.occupancy); workCache.MEPA = toWorkMap(b.occupancy);
+        parkedCache.SOHO = toParkedMap(a.occupancy); parkedCache.MEPA = toParkedMap(b.occupancy);
         garageSpots = layoutCache[garageLocation];
       } else {
         const r0 = await api('/api/garage');
         garageLocation = r0.location; layoutCache[r0.location] = r0.spots || []; garageSpots = layoutCache[r0.location];
-        occCache[r0.location] = toOccMap(r0.occupancy); workCache[r0.location] = toWorkMap(r0.occupancy);
+        occCache[r0.location] = toOccMap(r0.occupancy); workCache[r0.location] = toWorkMap(r0.occupancy); parkedCache[r0.location] = toParkedMap(r0.occupancy);
       }
     } catch(e){ /* keep old */ }
   }
@@ -1782,7 +1785,7 @@
       const isReq = currentUser.role === 'narucilac';
       const [layout, ords] = await Promise.all([api('/api/garage' + (isReq ? '' : '?location=' + garageLocation)), api('/api/orders')]);
       if(isReq) garageLocation = layout.location;
-      occCache[garageLocation] = toOccMap(layout.occupancy); workCache[garageLocation] = toWorkMap(layout.occupancy);
+      occCache[garageLocation] = toOccMap(layout.occupancy); workCache[garageLocation] = toWorkMap(layout.occupancy); parkedCache[garageLocation] = toParkedMap(layout.occupancy);
       if(!garageEditing){ garageSpots = layout.spots || []; layoutCache[garageLocation] = garageSpots; }
       garageOrders = ords.filter(o => o.location === garageLocation);
       renderGarage();
@@ -1984,6 +1987,8 @@
     const occ = spotOcc(sp.id);
     const canLeave = !!occ && currentUser && (currentUser.role === 'admin' || currentUser.role === 'narucilac');
     box.innerHTML = `<h3>${escapeHtml(sp.label)} <span class="g-badge">${sp.zone}</span>${occ && occ !== true ? ' <span class="g-badge" style="background:#2f4a5e;">🚛 ' + escapeHtml(occ) + '</span>' : ''}</h3>` +
+      (occ && (parkedCache[garageLocation] || {})[sp.id] && parkedCache[garageLocation][sp.id].by
+        ? '<div class="g-meta">📍 Parked by <b style="color:#fff;">' + escapeHtml(parkedCache[garageLocation][sp.id].by) + '</b>' + (parkedCache[garageLocation][sp.id].at ? ' · ' + new Date(parkedCache[garageLocation][sp.id].at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') + '</div>' : '') +
       (occ && workCache[garageLocation] && workCache[garageLocation][sp.id] && canSeeVehicleInfo() ? '<div class="g-meta" style="white-space:pre-wrap;color:#fff;">🔧 ' + escapeHtml(workCache[garageLocation][sp.id]) + '</div>' : '') +
       (canLeave ? '<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="garage-btn" id="g-vedit-btn">Edit vehicle / work</button><button type="button" class="garage-btn danger" id="g-left-btn">Vehicle left — free this spot</button></div>' : '') +
       (t.length ? t.map(ticketHtml).join('') : (occ ? '<div class="garage-hint">A vehicle is parked here, but it has no open orders.</div>' : '<div class="garage-hint">This spot is empty.</div>'));
