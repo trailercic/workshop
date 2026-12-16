@@ -399,11 +399,11 @@ app.get('/api/garage', requireAuth, async (req, res) => {
     loc = garageLoc(u.rows[0] && u.rows[0].location);
   }
   const allowed = await garageAllowed(req);
-  const occ = await pool.query('SELECT spot_id, vehicle_no, work_desc FROM garage_occupancy WHERE location = $1', [loc]);
+  const occ = await pool.query('SELECT spot_id, vehicle_no, work_desc, parked_by, parked_at FROM garage_occupancy WHERE location = $1', [loc]);
   res.json({
     location: loc,
     spots: await getGarageSpots(loc),
-    occupancy: occ.rows.map((o) => ({ spot: o.spot_id, vehicle_no: allowed ? o.vehicle_no : undefined, work_desc: allowed ? o.work_desc : undefined })),
+    occupancy: occ.rows.map((o) => ({ spot: o.spot_id, vehicle_no: allowed ? o.vehicle_no : undefined, work_desc: allowed ? o.work_desc : undefined, parked_by: o.parked_by, parked_at: o.parked_at ? Number(o.parked_at) : null })),
   });
 });
 
