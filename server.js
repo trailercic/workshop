@@ -531,6 +531,29 @@ app.patch('/api/garage/vehicle', requireAuth, requireRole('narucilac', 'admin'),
   res.json({ ok: true });
 });
 
+// Move the vehicle (and all its open tickets) to another EMPTY spot — works
+// for a parked vehicle that has no tickets, too.
+app.post('/api/garage/move', requireAuth, requireRole('narucilac', 'admin'), async (req, res) => {
+  if (!(await garageAllowed(req))) return res.status(403).json({ error: 'You do not have permission for the Garage Map.' });
+  const loc = await callerGarage(req);
+  const from = String((req.body && req.body.from) || '').trim();
+  const to = String((req.body && req.body.to) || '').trim();
+  if (!from || !to) return res.status(400).json({ error: 'Choose a spot.' });
+  if (from === to) return res.json({ ok: true });
+  const spots = await getGarageSpots(loc);
+  if (!spots.some((x) => x.id === to)) return res.status(400).json({ error: 'Unknown garage spot.' });
+  if (!(await getOccupant(loc, from))) return res.status(404).json({ error: 'No vehicle on that spot.' });
+  if (await getOccupant(loc, to)) return res.status(409).json({ error: 'That spot is occupied. Choose an empty spot.' });
+  await pool.query('UPDATE garage_occupancy SET spot_id = $1 WHERE location = $2 AND spot_id = $3', [to, loc, from]);
+  const open = await pool.query(
+    'SELECT id FROM orders WHERE garage_spot = $1 AND location = $2 AND issued_at IS NULL AND cancelled_at IS NULL', [from, loc]
+  );
+  await pool.query('UPDATE orders SET garage_spot = $1 WHERE garage_spot = $2 AND location = $3 AND issued_at IS NULL AND cancelled_at IS NULL', [to, from, loc]);
+  for (const o of open.rows) await logEvent(o.id, 'spot', req.user.username, from + ' → ' + to);
+  broadcastUpdate();
+  res.json({ ok: true });
+});
+
 // "Vehicle left": frees the spot. Open tickets of that vehicle stay open but lose their spot.
 app.post('/api/garage/vehicle-left', requireAuth, requireRole('narucilac', 'admin'), async (req, res) => {
   if (!(await garageAllowed(req))) return res.status(403).json({ error: 'You do not have permission for the Garage Map.' });
