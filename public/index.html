@@ -267,7 +267,7 @@
   .g-item.s-removed{ text-decoration: line-through; text-decoration-color:#ff2d2d; text-decoration-thickness:3px; opacity:.7; }
   .g-item .gq{ margin-left:auto; font-family: var(--font-mono); color: var(--paper-dim); }
   .g-move{ display:flex; gap:6px; align-items:center; margin-top:8px; }
-  .g-move select, .garage-edit-form input, .garage-edit-form select{ background: var(--bg); color: var(--paper); border:1px solid var(--line); padding:6px 8px; font-family: var(--font-mono); font-size:12px; border-radius:2px; }
+  .g-move select, .g-move-sel-top, .garage-edit-form input, .garage-edit-form select{ background: var(--bg); color: var(--paper); border:1px solid var(--line); padding:6px 8px; font-family: var(--font-mono); font-size:12px; border-radius:2px; }
   .garage-edit-form{ display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
   .garage-edit-form label{ display:block; font-family: var(--font-mono); font-size:10px; text-transform:uppercase; color: var(--paper-dim); margin-bottom:3px; }
   .garage-hint{ font-family: var(--font-mono); font-size:11px; color: var(--paper-dim); margin-top:8px; }
@@ -1990,9 +1990,19 @@
       (occ && (parkedCache[garageLocation] || {})[sp.id] && parkedCache[garageLocation][sp.id].by
         ? '<div class="g-meta">📍 Parked by <b style="color:#fff;">' + escapeHtml(parkedCache[garageLocation][sp.id].by) + '</b>' + (parkedCache[garageLocation][sp.id].at ? ' · ' + new Date(parkedCache[garageLocation][sp.id].at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') + '</div>' : '') +
       (occ && workCache[garageLocation] && workCache[garageLocation][sp.id] && canSeeVehicleInfo() ? '<div class="g-meta" style="white-space:pre-wrap;color:#fff;">🔧 ' + escapeHtml(workCache[garageLocation][sp.id]) + '</div>' : '') +
-      (canLeave ? '<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="garage-btn" id="g-vedit-btn">Edit vehicle / work</button><button type="button" class="garage-btn danger" id="g-left-btn">Vehicle left — free this spot</button></div>' : '') +
+      (canLeave ? '<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="garage-btn" id="g-vedit-btn">Edit vehicle / work</button><span style="display:inline-flex;align-items:center;gap:6px;"><span class="g-meta" style="margin:0;">Move vehicle to:</span><select id="g-vmove" class="g-move-sel-top">${spotOptionsHtml(sp.id)}</select></span><button type="button" class="garage-btn danger" id="g-left-btn">Vehicle left — free this spot</button></div>' : '') +
       (t.length ? t.map(ticketHtml).join('') : (occ ? '<div class="garage-hint">A vehicle is parked here, but it has no open orders.</div>' : '<div class="garage-hint">This spot is empty.</div>'));
     bindMoveSelects(box);
+    const vmove = $('g-vmove');
+    if(vmove) vmove.addEventListener('change', async () => {
+      if(vmove.value === sp.id) return;
+      vmove.disabled = true;
+      try{
+        await api('/api/garage/move', { method: 'POST', body: JSON.stringify({ from: sp.id, to: vmove.value, location: garageLocation }) });
+        garageSelected = vmove.value;
+        await refreshGarage(true);
+      } catch(e){ alert(e.message); vmove.disabled = false; vmove.value = sp.id; }
+    });
     const vedit = $('g-vedit-btn');
     if(vedit) vedit.addEventListener('click', () => openParkPanel(sp.id));
     const left = $('g-left-btn');
